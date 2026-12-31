@@ -140,6 +140,10 @@ html.pwa-standalone .sheet-backdrop {
   gap: 14px;
 }
 
+.screen-root > * {
+  flex-shrink: 0;
+}
+
 /* Header */
 .top-header {
   display: flex;
@@ -734,9 +738,11 @@ html[data-theme="light"] .hero-card {
 .banner-card {
   position: relative;
   overflow: hidden;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 18px 20px;
   border-radius: 24px;
   border: 1px solid var(--orange-border);
@@ -1038,6 +1044,10 @@ body.sheet-open .bottom-nav {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.sheet-body > * {
+  flex-shrink: 0;
 }
 
 .input, .textarea {
@@ -1364,6 +1374,10 @@ body.sheet-open .bottom-nav {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.session-list > * {
+  flex-shrink: 0;
 }
 
 .session-clock-pane {
