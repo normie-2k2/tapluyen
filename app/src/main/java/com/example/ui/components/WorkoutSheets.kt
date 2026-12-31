@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,8 +48,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -420,10 +416,9 @@ fun WorkoutEditorSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var title by remember(existing?.id) { mutableStateOf(existing?.title.orEmpty()) }
-    var category by remember(existing?.id) { mutableStateOf(existing?.category ?: WorkoutCategory.FULL_BODY) }
-    var durationMinutes by remember(existing?.id) { mutableIntStateOf(existing?.durationMinutes ?: 10) }
+    val category = existing?.category ?: WorkoutCategory.FULL_BODY
     var sets by remember(existing?.id) { mutableIntStateOf(existing?.sets ?: 3) }
-    var workSeconds by remember(existing?.id) { mutableIntStateOf(existing?.workSeconds ?: defaultWorkSeconds) }
+    val workSeconds = existing?.workSeconds ?: defaultWorkSeconds
     var restSeconds by remember(existing?.id) { mutableIntStateOf(existing?.restSeconds ?: defaultRestSeconds) }
     var selectedMuscles by remember(existing?.id) { mutableStateOf(existing?.muscleGroups.orEmpty()) }
     var exercisesText by remember(existing?.id) {
@@ -432,7 +427,7 @@ fun WorkoutEditorSheet(
         )
     }
     var pickedImagePath by remember(existing?.id) { mutableStateOf(existing?.imagePath) }
-    var addToToday by remember(existing?.id) { mutableStateOf(existing?.inTodayPlan ?: true) }
+    val keepInToday = existing?.inTodayPlan ?: false
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -529,31 +524,7 @@ fun WorkoutEditorSheet(
                 )
             }
 
-            // Category icon chips
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(WorkoutCategory.entries) { cat ->
-                    FilterChip(
-                        selected = category == cat,
-                        onClick = { category = cat },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = workoutCategoryIcon(cat),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = { Text(cat.labelVi) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                }
-            }
-
-            // Muscle groups multi-select chips (includes custom groups from Settings!)
+            // Top option row: Muscle groups only (includes custom groups from Settings)
             if (allMuscleGroups.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -578,17 +549,17 @@ fun WorkoutEditorSheet(
                                 },
                                 label = { Text(muscle) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.primary
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                                 ),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(12.dp)
                             )
                         }
                     }
                 }
             }
 
-            // Detailed setup: Sets + Work Seconds + Rest Seconds steppers
+            // Detailed setup: Sets + Rest Seconds steppers
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, subtleCardBorderColor()),
@@ -609,15 +580,6 @@ fun WorkoutEditorSheet(
                         testTagPrefix = "editor_sets"
                     )
                     StepperSettingRow(
-                        icon = Icons.Filled.HourglassTop,
-                        label = stringResource(R.string.settings_work_sec),
-                        valueText = "${workSeconds}s",
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        onDecrement = { workSeconds = (workSeconds - 5).coerceAtLeast(10) },
-                        onIncrement = { workSeconds = (workSeconds + 5).coerceAtMost(300) },
-                        testTagPrefix = "editor_work"
-                    )
-                    StepperSettingRow(
                         icon = Icons.Filled.SelfImprovement,
                         label = stringResource(R.string.workouts_rest),
                         valueText = "${restSeconds}s",
@@ -625,34 +587,6 @@ fun WorkoutEditorSheet(
                         onDecrement = { restSeconds = (restSeconds - 5).coerceAtLeast(5) },
                         onIncrement = { restSeconds = (restSeconds + 5).coerceAtMost(180) },
                         testTagPrefix = "editor_rest"
-                    )
-                }
-            }
-
-            // Duration chips
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(5, 10, 15, 20, 30).forEach { mins ->
-                    FilterChip(
-                        selected = durationMinutes == mins,
-                        onClick = { durationMinutes = mins },
-                        label = {
-                            Text(
-                                "${mins}p",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontFeatureSettings = "tnum"
-                                )
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -669,45 +603,6 @@ fun WorkoutEditorSheet(
                     .fillMaxWidth()
                     .testTag("create_workout_exercises_input")
             )
-
-            // Pin to Today toggle
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, subtleCardBorderColor()),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Bookmark,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.nav_today),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                    }
-                    Switch(
-                        checked = addToToday,
-                        onCheckedChange = { addToToday = it },
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
-                        )
-                    )
-                }
-            }
 
             // Gradient Save CTA Button
             val canSave = title.isNotBlank()
@@ -734,18 +629,20 @@ fun WorkoutEditorSheet(
                         val parsed = exercisesText.split(",", "\n")
                             .map { it.trim() }
                             .filter { it.isNotBlank() }
+                        val computedMinutes = ((parsed.size.coerceAtLeast(1) * sets * (workSeconds + restSeconds) + 59) / 60)
+                            .coerceIn(1, 180)
                         onSave(
                             existing,
                             title.trim(),
                             category,
-                            durationMinutes,
+                            computedMinutes,
                             parsed,
                             sets,
                             workSeconds,
                             restSeconds,
                             selectedMuscles,
                             pickedImagePath,
-                            addToToday
+                            keepInToday
                         )
                     }
                     .testTag("save_created_workout_button"),

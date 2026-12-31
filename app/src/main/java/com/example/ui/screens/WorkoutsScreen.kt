@@ -68,7 +68,6 @@ import com.example.ui.components.WorkoutSummarySheet
 import com.example.ui.components.WorkoutThumbnail
 import com.example.ui.components.subtleCardBorderColor
 import com.example.ui.components.workoutCategoryAccent
-import com.example.ui.components.workoutCategoryIcon
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.OrangeGlowBright
 import com.example.ui.theme.OrangeGlowDeep
@@ -96,7 +95,6 @@ fun WorkoutsScreen(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var selectedSegment by remember { mutableIntStateOf(0) }
-    var selectedCategoryFilter by remember { mutableStateOf<WorkoutCategory?>(null) }
     var selectedMuscleFilter by remember { mutableStateOf<String?>(null) }
 
     var summaryWorkoutId by remember { mutableStateOf<Long?>(null) }
@@ -108,12 +106,10 @@ fun WorkoutsScreen(
     } else {
         dashboard.builtInWorkouts
     }
-    val displayedList = remember(baseList, selectedCategoryFilter, selectedMuscleFilter) {
+    val displayedList = remember(baseList, selectedMuscleFilter) {
         baseList.filter { item ->
-            val matchCat = selectedCategoryFilter == null || item.category == selectedCategoryFilter
-            val matchMuscle = selectedMuscleFilter == null ||
+            selectedMuscleFilter == null ||
                 item.muscleGroups.any { it.equals(selectedMuscleFilter, ignoreCase = true) }
-            matchCat && matchMuscle
         }
     }
 
@@ -190,16 +186,13 @@ fun WorkoutsScreen(
                 }
             }
 
-            // Category icon filters + Muscle group quick chips
-            item(key = "category_filter") {
+            // Muscle group quick chips
+            item(key = "muscle_filter") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "all") {
                         FilterChip(
-                            selected = selectedCategoryFilter == null && selectedMuscleFilter == null,
-                            onClick = {
-                                selectedCategoryFilter = null
-                                selectedMuscleFilter = null
-                            },
+                            selected = selectedMuscleFilter == null,
+                            onClick = { selectedMuscleFilter = null },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Filled.GridView,
@@ -216,28 +209,6 @@ fun WorkoutsScreen(
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
-                    items(WorkoutCategory.entries) { cat ->
-                        FilterChip(
-                            selected = selectedCategoryFilter == cat,
-                            onClick = {
-                                selectedCategoryFilter = if (selectedCategoryFilter == cat) null else cat
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = workoutCategoryIcon(cat),
-                                    contentDescription = cat.labelVi,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text(cat.labelVi) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
                     items(dashboard.settings.allMuscleGroups, key = { "muscle_$it" }) { muscle ->
                         FilterChip(
                             selected = selectedMuscleFilter.equals(muscle, ignoreCase = true),
@@ -246,8 +217,8 @@ fun WorkoutsScreen(
                             },
                             label = { Text(muscle) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                             ),
                             shape = RoundedCornerShape(12.dp)
                         )

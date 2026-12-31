@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p1.1";
+  const APP_VERSION = "p1.2";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -523,15 +523,14 @@
 
   function openWorkoutEditor(existing = null) {
     let title = existing ? existing.title : "";
-    let category = existing ? existing.category : "FULL_BODY";
-    let duration = existing ? existing.durationMinutes : 10;
+    const category = existing ? existing.category : "FULL_BODY";
     let sets = existing ? (existing.sets || 3) : 3;
-    let workSec = existing ? existing.workSeconds : state.settings.defaultWorkSeconds;
+    const workSec = existing ? existing.workSeconds : state.settings.defaultWorkSeconds;
     let restSec = existing ? existing.restSeconds : state.settings.defaultRestSeconds;
     let muscles = existing ? [...(existing.muscleGroups || [])] : [];
     let exercisesText = existing ? existing.exercises.join(", ") : "Squat, Push-up, Plank";
     let imageData = existing ? existing.imageData : null;
-    let addToToday = existing ? existing.inTodayPlan : true;
+    const keepInToday = existing ? existing.inTodayPlan : false;
 
     const renderForm = (body) => {
       body.innerHTML = "";
@@ -571,20 +570,12 @@
       });
       body.appendChild(el("div", { style: "display:flex;gap:12px;align-items:center" }, [fileInput, picker, titleInput]));
 
-      body.appendChild(el("div", { class: "h-scroll" }, CATEGORIES.map((c) =>
-        el("button", {
-          class: `chip ${category === c.key ? "active" : ""}`,
-          onClick: () => { category = c.key; renderForm(body); },
-          text: c.label
-        })
-      )));
-
       const allM = allMuscleGroups();
       body.appendChild(el("div", { style: "font-size:12px;color:var(--muted);font-weight:700", text: "Nhóm cơ" }));
       body.appendChild(el("div", { class: "chip-wrap" }, allM.map((m) => {
         const active = muscles.includes(m);
         return el("button", {
-          class: `chip ${active ? "soft-active" : ""}`,
+          class: `chip ${active ? "active" : ""}`,
           onClick: () => {
             muscles = active ? muscles.filter((x) => x !== m) : [...muscles, m];
             renderForm(body);
@@ -595,18 +586,9 @@
 
       const stepBox = el("div", { class: "card", style: "padding:10px 14px" }, [
         stepperRow("Số hiệp", String(sets), () => { sets = Math.max(1, sets - 1); renderForm(body); }, () => { sets = Math.min(20, sets + 1); renderForm(body); }),
-        stepperRow("Tập", `${workSec}s`, () => { workSec = Math.max(10, workSec - 5); renderForm(body); }, () => { workSec = Math.min(300, workSec + 5); renderForm(body); }),
         stepperRow("Nghỉ", `${restSec}s`, () => { restSec = Math.max(5, restSec - 5); renderForm(body); }, () => { restSec = Math.min(180, restSec + 5); renderForm(body); })
       ]);
       body.appendChild(stepBox);
-
-      body.appendChild(el("div", { class: "h-scroll" }, [5, 10, 15, 20, 30].map((m) =>
-        el("button", {
-          class: `chip mono ${duration === m ? "active" : ""}`,
-          onClick: () => { duration = m; renderForm(body); },
-          text: `${m}p`
-        })
-      )));
 
       const exInput = el("textarea", {
         class: "textarea",
@@ -617,15 +599,6 @@
       exInput.value = exercisesText;
       body.appendChild(exInput);
 
-      body.appendChild(el("div", { class: "card", style: "display:flex;align-items:center;justify-content:space-between;padding:12px 14px" }, [
-        el("span", { style: "font-weight:700;font-size:14px", text: "Hôm nay" }),
-        el("button", {
-          class: `switch ${addToToday ? "on" : ""}`,
-          "aria-label": "Hôm nay",
-          onClick: () => { addToToday = !addToToday; renderForm(body); }
-        })
-      ]));
-
       body.appendChild(el("button", {
         class: "btn-primary",
         onClick: () => {
@@ -633,20 +606,21 @@
           if (!cleanTitle) { showToast("Nhập tên bài"); return; }
           const parsedEx = exercisesText.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
           const safeEx = parsedEx.length ? parsedEx : [cleanTitle];
+          const computedDuration = Math.max(1, Math.min(180, Math.ceil((safeEx.length * sets * (workSec + restSec)) / 60)));
           if (existing) {
             Object.assign(existing, {
               title: cleanTitle,
               category,
-              durationMinutes: duration,
-              calories: duration * 8,
+              durationMinutes: computedDuration,
+              calories: computedDuration * 8,
               sets,
               workSeconds: workSec,
               restSeconds: restSec,
               muscleGroups: muscles,
               exercises: safeEx,
               imageData,
-              inTodayPlan: addToToday,
-              inPrivateLibrary: addToToday ? true : existing.inPrivateLibrary
+              inTodayPlan: keepInToday,
+              inPrivateLibrary: existing.inPrivateLibrary
             });
             showToast("Đã cập nhật");
           } else {
@@ -654,8 +628,8 @@
               id: `custom_${Date.now()}`,
               title: cleanTitle,
               category,
-              durationMinutes: duration,
-              calories: duration * 8,
+              durationMinutes: computedDuration,
+              calories: computedDuration * 8,
               sets,
               workSeconds: workSec,
               restSeconds: restSec,
@@ -664,7 +638,7 @@
               imageData,
               builtIn: false,
               inPrivateLibrary: true,
-              inTodayPlan: addToToday
+              inTodayPlan: false
             });
             workoutsSegment = "private";
             showToast("Đã lưu bài tập");
@@ -1162,8 +1136,7 @@
     const libList = state.workouts.filter((w) => w.builtIn);
     const base = workoutsSegment === "private" ? privateList : libList;
     const shown = base.filter((w) =>
-      (!filterCat || w.category === filterCat) &&
-      (!filterMuscle || (w.muscleGroups || []).includes(filterMuscle))
+      !filterMuscle || (w.muscleGroups || []).includes(filterMuscle)
     );
 
     screenRoot.appendChild(el("div", { class: "top-header" }, [
@@ -1186,16 +1159,11 @@
 
     const filters = el("div", { class: "h-scroll" }, [
       el("button", {
-        class: `chip ${!filterCat && !filterMuscle ? "active" : ""}`,
-        onClick: () => { filterCat = null; filterMuscle = null; render(); }
+        class: `chip ${!filterMuscle ? "active" : ""}`,
+        onClick: () => { filterMuscle = null; render(); }
       }, [ICONS.grid(14), "Tất cả"]),
-      ...CATEGORIES.map((c) => el("button", {
-        class: `chip ${filterCat === c.key ? "active" : ""}`,
-        onClick: () => { filterCat = filterCat === c.key ? null : c.key; render(); },
-        text: c.label
-      })),
       ...allMuscleGroups().map((m) => el("button", {
-        class: `chip ${filterMuscle === m ? "soft-active" : ""}`,
+        class: `chip ${filterMuscle === m ? "active" : ""}`,
         onClick: () => { filterMuscle = filterMuscle === m ? null : m; render(); },
         text: m
       }))
