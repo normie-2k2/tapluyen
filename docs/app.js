@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p2.6";
+  const APP_VERSION = "p2.7";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -1475,7 +1475,7 @@
     });
   }
 
-  function renderWorkouts(snap) {
+  function renderWorkouts() {
     const privateList = state.workouts.filter((w) => w.inPrivateLibrary);
     const libList = state.workouts.filter((w) => w.builtIn);
     const base = workoutsSegment === "private" ? privateList : libList;
@@ -1487,8 +1487,6 @@
       el("h1", { class: "page-title", text: "Bài tập" }),
       el("span", { class: "pill mono", text: String(shown.length) })
     ]));
-
-    screenRoot.appendChild(buildWeeklyDurationChart(snap));
 
     screenRoot.appendChild(el("div", { class: "segmented" }, [
       el("button", {
@@ -1837,7 +1835,7 @@
     const snap = statsSnapshot();
     if (currentTab === "today") renderToday(snap);
     else if (currentTab === "progress") renderProgress(snap);
-    else if (currentTab === "workouts") renderWorkouts(snap);
+    else if (currentTab === "workouts") renderWorkouts();
     else renderSettings();
   }
 
