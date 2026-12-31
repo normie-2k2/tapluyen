@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0A0B">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Nhịp Tập">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <title>Nhịp Tập</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app-shell">
+    <main id="screen-root" class="screen-root" aria-live="polite"></main>
+
+    <!-- Floating Icon-Only Bottom Navigation Dock -->
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Điều hướng">
+      <div class="nav-capsule">
+        <button class="nav-btn active" data-tab="today" aria-label="Hôm nay" title="Hôm nay">
+          <svg viewBox="0 0 24 24" class="nav-ico"><path d="M13 2L4 14h7l-2 8 9-12h-7l2-8z"/></svg>
+          <span class="nav-dot"></span>
+        </button>
+        <button class="nav-btn" data-tab="progress" aria-label="Tiến độ" title="Tiến độ">
+          <svg viewBox="0 0 24 24" class="nav-ico"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M8 14h2M12 14h2M16 14h.01M8 17h2M12 17h2"/></svg>
+          <span class="nav-dot"></span>
+        </button>
+        <button class="nav-btn" data-tab="workouts" aria-label="Bài tập" title="Bài tập">
+          <svg viewBox="0 0 24 24" class="nav-ico"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg>
+          <span class="nav-dot"></span>
+        </button>
+        <button class="nav-btn" data-tab="settings" aria-label="Cài đặt" title="Cài đặt">
+          <svg viewBox="0 0 24 24" class="nav-ico"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>
+          <span class="nav-dot"></span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Floating Workout Session Mode (Landscape Split) -->
+  <div id="session-overlay" class="session-overlay hidden" role="dialog" aria-modal="true" aria-label="Chế độ tập"></div>
+
+  <!-- Floating Modal Bottom Sheet -->
+  <div id="sheet-backdrop" class="sheet-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="sheet-panel" class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div id="sheet-body" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
