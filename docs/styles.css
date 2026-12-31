@@ -79,9 +79,10 @@ html, body {
 
 #app-shell {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -855,16 +856,22 @@ html[data-theme="light"] .hero-card {
   text-overflow: ellipsis;
 }
 
-/* Docked Bottom Navigation (locked by flex shell) */
+/* Docked Bottom Navigation (locked to bottom edge of fixed viewport shell) */
 .bottom-nav {
   flex: 0 0 auto;
+  margin-top: auto;
   width: 100%;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 5px 12px calc(5px + env(safe-area-inset-bottom, 0px));
   display: flex;
   justify-content: center;
   z-index: 20;
+}
+
+body.sheet-open .bottom-nav {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .nav-capsule {

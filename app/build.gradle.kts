@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.nhiptap.kqzmxv"
     minSdk = 24
     targetSdk = 37
-    versionCode = 13
-    versionName = "p2.2"
+    versionCode = 14
+    versionName = "p2.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

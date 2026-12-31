@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p2.2";
+  const APP_VERSION = "p2.3";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -491,11 +491,13 @@
   function openSheet(renderFn) {
     sheetBody.innerHTML = "";
     renderFn(sheetBody);
+    document.body.classList.add("sheet-open");
     sheetBackdrop.classList.remove("hidden");
   }
 
   function closeSheet() {
     sheetBackdrop.classList.add("hidden");
+    document.body.classList.remove("sheet-open");
     sheetBody.innerHTML = "";
   }
 

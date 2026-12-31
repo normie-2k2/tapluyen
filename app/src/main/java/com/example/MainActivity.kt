@@ -1,5 +1,6 @@
 package com.example
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -112,6 +113,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val initialStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = initialStyle, navigationBarStyle = initialStyle)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         WorkoutReminderScheduler.createNotificationChannel(this)
         setContent {
             NhipTapRoot()
@@ -163,6 +167,9 @@ private fun NhipTapRoot() {
             SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         }
         activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            activity.window.isNavigationBarContrastEnforced = false
+        }
     }
 
     NhipTapTheme(darkTheme = isDarkTheme) {
@@ -362,7 +369,7 @@ private fun DockedIconBottomBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .height(62.dp)
+                    .height(56.dp)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -397,8 +404,8 @@ private fun DockedIconBottomBar(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(18.dp))
                                     .clickable(
                                         role = Role.Tab,
                                         interactionSource = interactionSource,
