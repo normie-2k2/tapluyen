@@ -267,8 +267,7 @@ class FitnessViewModel(
         val settings = dashboard.value.settings
         val workSec = workout.workSeconds.takeIf { it >= 10 } ?: settings.defaultWorkSeconds
         val setRestSec = workout.restSeconds.takeIf { it >= 5 } ?: settings.defaultRestSeconds
-        val workoutRestSec = workout.betweenWorkoutRestSeconds.takeIf { it >= 10 }
-            ?: settings.defaultBetweenWorkoutRestSeconds
+        val workoutRestSec = settings.defaultBetweenWorkoutRestSeconds.coerceIn(10, 300)
         val safeSets = workout.sets.coerceIn(1, 20)
         val safeTotalReps = workout.totalReps.coerceIn(1, 2000)
         val targets = distributeRepsPerSet(safeTotalReps, safeSets)
@@ -314,8 +313,7 @@ class FitnessViewModel(
             val safeTotalReps = wk.totalReps.coerceIn(1, 2000)
             val targets = distributeRepsPerSet(safeTotalReps, safeSets)
             val setRestSec = wk.restSeconds.takeIf { it >= 5 } ?: settings.defaultRestSeconds
-            val workoutRestSec = wk.betweenWorkoutRestSeconds.takeIf { it >= 10 }
-                ?: settings.defaultBetweenWorkoutRestSeconds
+            val workoutRestSec = settings.defaultBetweenWorkoutRestSeconds.coerceIn(10, 300)
             SessionExercise(
                 id = "today_${wk.id}_$idx",
                 title = wk.title,

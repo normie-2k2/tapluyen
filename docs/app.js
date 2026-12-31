@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p1.7";
+  const APP_VERSION = "p1.9";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -507,7 +507,6 @@
     openSheet((body) => {
       const setsCount = workout.sets || 3;
       const totalRepsVal = workout.totalReps || ((workout.reps || 12) * setsCount);
-      const workoutRestVal = workout.betweenWorkoutRestSeconds || state.settings.defaultBetweenWorkoutRestSeconds || 60;
       const perSet = distributeRepsPerSet(totalRepsVal, setsCount);
       const distLabel = formatRepsDistribution(totalRepsVal, setsCount);
 
@@ -542,11 +541,10 @@
         )));
       }
 
-      body.appendChild(el("div", { class: "stat-grid-4" }, [
+      body.appendChild(el("div", { class: "stat-grid-3" }, [
         el("div", { class: "stat-box" }, [el("span", { text: "Số hiệp" }), el("strong", { class: "mono", text: String(setsCount) })]),
         el("div", { class: "stat-box" }, [el("span", { text: "Tổng SL" }), el("strong", { class: "mono", text: String(totalRepsVal) })]),
-        el("div", { class: "stat-box" }, [el("span", { text: "Nghỉ hiệp" }), el("strong", { class: "mono", text: `${workout.restSeconds}s` })]),
-        el("div", { class: "stat-box" }, [el("span", { text: "Nghỉ bài" }), el("strong", { class: "mono", text: `${workoutRestVal}s` })])
+        el("div", { class: "stat-box" }, [el("span", { text: "Nghỉ hiệp" }), el("strong", { class: "mono", text: `${workout.restSeconds}s` })])
       ]));
 
       body.appendChild(el("div", { class: "chip-wrap" }, perSet.map((cnt, idx) =>
@@ -590,9 +588,7 @@
     let totalReps = existing ? (existing.totalReps || ((existing.reps || 12) * sets)) : 36;
     const workSec = existing ? existing.workSeconds : state.settings.defaultWorkSeconds;
     let restSec = existing ? existing.restSeconds : state.settings.defaultRestSeconds;
-    let betweenRestSec = existing
-      ? (existing.betweenWorkoutRestSeconds || state.settings.defaultBetweenWorkoutRestSeconds || 60)
-      : (state.settings.defaultBetweenWorkoutRestSeconds || 60);
+    const globalBetweenRestSec = state.settings.defaultBetweenWorkoutRestSeconds || 60;
     let muscles = existing ? [...(existing.muscleGroups || [])] : [];
     let exercisesText = existing ? existing.exercises.join(", ") : "Squat, Push-up, Plank";
     let imageData = existing ? existing.imageData : null;
@@ -704,8 +700,7 @@
         stepperRow("Số hiệp", String(sets), () => { sets = Math.max(1, sets - 1); renderForm(body); }, () => { sets = Math.min(20, sets + 1); renderForm(body); }),
         totalRepsRow,
         previewWrap,
-        stepperRow("Nghỉ giữa hiệp", `${restSec}s`, () => { restSec = Math.max(5, restSec - 5); renderForm(body); }, () => { restSec = Math.min(180, restSec + 5); renderForm(body); }),
-        stepperRow("Nghỉ giữa bài", `${betweenRestSec}s`, () => { betweenRestSec = Math.max(10, betweenRestSec - 5); renderForm(body); }, () => { betweenRestSec = Math.min(300, betweenRestSec + 5); renderForm(body); })
+        stepperRow("Nghỉ giữa hiệp", `${restSec}s`, () => { restSec = Math.max(5, restSec - 5); renderForm(body); }, () => { restSec = Math.min(180, restSec + 5); renderForm(body); })
       ]);
       body.appendChild(stepBox);
 
@@ -727,7 +722,7 @@
           const safeEx = parsedEx.length ? parsedEx : [cleanTitle];
           const safeTotalReps = Math.max(1, Math.min(2000, Number(totalReps) || 36));
           const totalSec = safeEx.length * (sets * workSec + Math.max(0, sets - 1) * restSec) +
-            Math.max(0, safeEx.length - 1) * betweenRestSec;
+            Math.max(0, safeEx.length - 1) * globalBetweenRestSec;
           const computedDuration = Math.max(1, Math.min(180, Math.ceil(totalSec / 60)));
           if (existing) {
             Object.assign(existing, {
@@ -739,7 +734,7 @@
               totalReps: safeTotalReps,
               workSeconds: workSec,
               restSeconds: restSec,
-              betweenWorkoutRestSeconds: betweenRestSec,
+              betweenWorkoutRestSeconds: globalBetweenRestSec,
               muscleGroups: muscles,
               exercises: safeEx,
               imageData,
@@ -758,7 +753,7 @@
               totalReps: safeTotalReps,
               workSeconds: workSec,
               restSeconds: restSec,
-              betweenWorkoutRestSeconds: betweenRestSec,
+              betweenWorkoutRestSeconds: globalBetweenRestSec,
               muscleGroups: muscles,
               exercises: safeEx,
               imageData,
@@ -797,7 +792,7 @@
     const safeTotal = Math.max(1, Math.min(2000, wk.totalReps || ((wk.reps || 12) * safeSets)));
     const targets = distributeRepsPerSet(safeTotal, safeSets);
     const setRest = wk.restSeconds || state.settings.defaultRestSeconds || 15;
-    const workoutRest = wk.betweenWorkoutRestSeconds || state.settings.defaultBetweenWorkoutRestSeconds || 60;
+    const workoutRest = state.settings.defaultBetweenWorkoutRestSeconds || 60;
     const items = (wk.exercises.length ? wk.exercises : [wk.title]).map((ex, i) => ({
       id: `${wk.id}_${i}`,
       title: ex,
@@ -824,6 +819,7 @@
       startWorkout(list[0]);
       return;
     }
+    const globalWorkoutRest = state.settings.defaultBetweenWorkoutRestSeconds || 60;
     const items = list.map((wk, i) => {
       const safeSets = Math.max(1, Math.min(20, wk.sets || 3));
       const safeTotal = Math.max(1, Math.min(2000, wk.totalReps || ((wk.reps || 12) * safeSets)));
@@ -837,7 +833,7 @@
         completedSets: Array(safeSets).fill(false),
         workSeconds: wk.workSeconds || state.settings.defaultWorkSeconds,
         setRestSeconds: wk.restSeconds || state.settings.defaultRestSeconds || 15,
-        betweenWorkoutRestSeconds: wk.betweenWorkoutRestSeconds || state.settings.defaultBetweenWorkoutRestSeconds || 60,
+        betweenWorkoutRestSeconds: globalWorkoutRest,
         imageData: wk.imageData
       };
     });
@@ -1382,7 +1378,7 @@
             el("div", { class: "row-title", text: wk.title }),
             el("div", { class: "row-meta mono" }, [
               el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
-              el("span", { text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s/${wk.betweenWorkoutRestSeconds || 60}s` })
+              el("span", { text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s` })
             ])
           ]),
           el("button", {
@@ -1635,7 +1631,7 @@
             el("div", { class: "row-title", text: wk.title }),
             el("div", { class: "row-meta mono" }, [
               el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
-              el("span", { text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s/${wk.betweenWorkoutRestSeconds || 60}s` })
+              el("span", { text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s` })
             ])
           ]),
           ...actions
@@ -1690,33 +1686,15 @@
     ));
 
     screenRoot.appendChild(tile(
-      ICONS.flag(),
-      "",
-      "Mục tiêu",
-      `${s.dailyGoalMinutes}p`,
-      () => openSheet((body) => {
-        body.appendChild(el("h3", { style: "margin:0;font-size:20px", text: `Mục tiêu · ${s.dailyGoalMinutes}p` }));
-        body.appendChild(el("div", { class: "chip-wrap" }, [10, 15, 20, 30, 45, 60, 90].map((m) =>
-          el("button", {
-            class: `chip mono ${s.dailyGoalMinutes === m ? "active" : ""}`,
-            onClick: () => { s.dailyGoalMinutes = m; saveState(); closeSheet(); render(); },
-            text: `${m}p`
-          })
-        )));
-      })
-    ));
-
-    screenRoot.appendChild(tile(
       ICONS.timer(19),
       "amber",
-      "Nhịp tập & nghỉ",
-      `${s.defaultRestSeconds}s / ${s.defaultBetweenWorkoutRestSeconds || 60}s`,
+      "Nghỉ giữa bài",
+      `${s.defaultBetweenWorkoutRestSeconds || 60}s`,
       () => openSheet((body) => {
         const paint = () => {
           body.innerHTML = "";
-          body.appendChild(el("h3", { style: "margin:0;font-size:20px", text: "Nhịp tập & nghỉ" }));
+          body.appendChild(el("h3", { style: "margin:0;font-size:20px", text: `Nghỉ giữa bài · ${s.defaultBetweenWorkoutRestSeconds || 60}s` }));
           body.appendChild(el("div", { class: "card", style: "padding:10px 14px" }, [
-            stepperRow("Nghỉ giữa hiệp", `${s.defaultRestSeconds}s`, () => { s.defaultRestSeconds = Math.max(5, s.defaultRestSeconds - 5); saveState(); paint(); render(); }, () => { s.defaultRestSeconds = Math.min(180, s.defaultRestSeconds + 5); saveState(); paint(); render(); }),
             stepperRow("Nghỉ giữa bài", `${s.defaultBetweenWorkoutRestSeconds || 60}s`, () => { s.defaultBetweenWorkoutRestSeconds = Math.max(10, (s.defaultBetweenWorkoutRestSeconds || 60) - 5); saveState(); paint(); render(); }, () => { s.defaultBetweenWorkoutRestSeconds = Math.min(300, (s.defaultBetweenWorkoutRestSeconds || 60) + 5); saveState(); paint(); render(); })
           ]));
           body.appendChild(el("div", { class: "card", style: "display:flex;justify-content:space-between;align-items:center;padding:12px 14px" }, [
@@ -1899,15 +1877,12 @@
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === currentTab);
     });
-    const prevHeight = screenRoot.offsetHeight;
-    if (prevHeight > 0) screenRoot.style.minHeight = `${prevHeight}px`;
     screenRoot.replaceChildren();
     const snap = statsSnapshot();
     if (currentTab === "today") renderToday(snap);
     else if (currentTab === "progress") renderProgress(snap);
     else if (currentTab === "workouts") renderWorkouts();
     else renderSettings();
-    screenRoot.style.minHeight = "";
   }
 
   document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -1916,7 +1891,7 @@
       if (targetTab === currentTab) return;
       currentTab = targetTab;
       render();
-      window.scrollTo(0, 0);
+      screenRoot.scrollTop = 0;
     });
   });
 

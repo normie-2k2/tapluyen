@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -109,7 +110,8 @@ private enum class MainTab(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val initialStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = initialStyle, navigationBarStyle = initialStyle)
         WorkoutReminderScheduler.createNotificationChannel(this)
         setContent {
             NhipTapRoot()
@@ -185,7 +187,7 @@ private fun NhipTapRoot() {
 
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
-                    contentWindowInsets = WindowInsets.systemBars,
+                    contentWindowInsets = WindowInsets.statusBars,
                     snackbarHost = {
                         SnackbarHost(hostState = snackbarHostState) { data ->
                             Snackbar(
@@ -198,7 +200,7 @@ private fun NhipTapRoot() {
                     },
                     bottomBar = {
                         if (!useNavRail) {
-                            FloatingIconBottomBar(
+                            DockedIconBottomBar(
                                 currentTab = currentTab,
                                 onSelectTab = { currentTab = it }
                             )
@@ -316,9 +318,6 @@ private fun NhipTapRoot() {
                                         MainTab.SETTINGS -> SettingsScreen(
                                             settings = dashboard.settings,
                                             onSetDarkTheme = viewModel::setDarkTheme,
-                                            onUpdateDailyGoal = viewModel::updateDailyGoal,
-                                            onUpdateWorkSeconds = viewModel::updateDefaultWorkSeconds,
-                                            onUpdateRestSeconds = viewModel::updateDefaultRestSeconds,
                                             onUpdateBetweenWorkoutRestSeconds = viewModel::updateDefaultBetweenWorkoutRestSeconds,
                                             onSetSoundEnabled = viewModel::setSoundEnabled,
                                             onUpdateReminder = viewModel::updateReminder,
@@ -341,7 +340,7 @@ private fun NhipTapRoot() {
 }
 
 @Composable
-private fun FloatingIconBottomBar(
+private fun DockedIconBottomBar(
     currentTab: MainTab,
     onSelectTab: (MainTab) -> Unit
 ) {
@@ -351,95 +350,94 @@ private fun FloatingIconBottomBar(
     val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
     val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
+    Surface(
+        color = barBg,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Surface(
-            color = barBg,
-            tonalElevation = 0.dp,
-            shadowElevation = 6.dp,
-            border = BorderStroke(1.dp, borderColor),
-            shape = RoundedCornerShape(28.dp),
-            modifier = Modifier
-                .widthIn(max = 420.dp)
-                .fillMaxWidth()
-                .height(64.dp)
-        ) {
-            Row(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(thickness = 1.dp, color = borderColor)
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(62.dp)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center
             ) {
-                MainTab.entries.forEach { tab ->
-                    key(tab) {
-                        val selected = currentTab == tab
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val pillColor by animateColorAsState(
-                            targetValue = if (selected) primaryContainerColor else Color.Transparent,
-                            animationSpec = tween(durationMillis = 160),
-                            label = "nav_pill_color"
-                        )
-                        val iconTint by animateColorAsState(
-                            targetValue = if (selected) primaryColor else inactiveColor,
-                            animationSpec = tween(durationMillis = 160),
-                            label = "nav_icon_tint"
-                        )
-                        val dotAlpha by animateFloatAsState(
-                            targetValue = if (selected) 1f else 0f,
-                            animationSpec = tween(durationMillis = 160),
-                            label = "nav_dot_alpha"
-                        )
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth()
+                        .fillMaxHeight(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MainTab.entries.forEach { tab ->
+                        key(tab) {
+                            val selected = currentTab == tab
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val pillColor by animateColorAsState(
+                                targetValue = if (selected) primaryContainerColor else Color.Transparent,
+                                animationSpec = tween(durationMillis = 160),
+                                label = "nav_pill_color"
+                            )
+                            val iconTint by animateColorAsState(
+                                targetValue = if (selected) primaryColor else inactiveColor,
+                                animationSpec = tween(durationMillis = 160),
+                                label = "nav_icon_tint"
+                            )
+                            val dotAlpha by animateFloatAsState(
+                                targetValue = if (selected) 1f else 0f,
+                                animationSpec = tween(durationMillis = 160),
+                                label = "nav_dot_alpha"
+                            )
 
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .clickable(
-                                    role = Role.Tab,
-                                    interactionSource = interactionSource,
-                                    indication = ripple(bounded = true, color = primaryColor),
-                                    onClick = { if (!selected) onSelectTab(tab) }
-                                )
-                                .testTag(tab.tag),
-                            contentAlignment = Alignment.Center
-                        ) {
                             Box(
                                 modifier = Modifier
-                                    .width(56.dp)
-                                    .height(40.dp)
+                                    .weight(1f)
+                                    .height(52.dp)
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(pillColor)
-                            )
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                                    .clickable(
+                                        role = Role.Tab,
+                                        interactionSource = interactionSource,
+                                        indication = ripple(bounded = true, color = primaryColor),
+                                        onClick = { if (!selected) onSelectTab(tab) }
+                                    )
+                                    .testTag(tab.tag),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                    contentDescription = stringResource(tab.contentDescRes),
-                                    tint = iconTint,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Spacer(modifier = Modifier.height(3.dp))
                                 Box(
                                     modifier = Modifier
-                                        .size(4.dp)
-                                        .graphicsLayer {
-                                            alpha = dotAlpha
-                                            scaleX = 0.5f + 0.5f * dotAlpha
-                                            scaleY = 0.5f + 0.5f * dotAlpha
-                                        }
-                                        .clip(CircleShape)
-                                        .background(primaryColor)
+                                        .width(56.dp)
+                                        .height(40.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(pillColor)
                                 )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.contentDescRes),
+                                        tint = iconTint,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(4.dp)
+                                            .graphicsLayer {
+                                                alpha = dotAlpha
+                                                scaleX = 0.5f + 0.5f * dotAlpha
+                                                scaleY = 0.5f + 0.5f * dotAlpha
+                                            }
+                                            .clip(CircleShape)
+                                            .background(primaryColor)
+                                    )
+                                }
                             }
                         }
                     }

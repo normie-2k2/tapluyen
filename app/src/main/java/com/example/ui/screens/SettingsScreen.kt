@@ -39,22 +39,17 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -107,8 +102,7 @@ private val WEEKDAYS = listOf(1 to "T2", 2 to "T3", 3 to "T4", 4 to "T5", 5 to "
 
 private enum class SettingsSheetType {
     THEME,
-    GOAL,
-    TEMPO,
+    REST_WORKOUT,
     MUSCLES,
     REMINDER,
     APK
@@ -119,9 +113,6 @@ private enum class SettingsSheetType {
 fun SettingsScreen(
     settings: AppSettings,
     onSetDarkTheme: (Boolean) -> Unit,
-    onUpdateDailyGoal: (Int) -> Unit,
-    onUpdateWorkSeconds: (Int) -> Unit,
-    onUpdateRestSeconds: (Int) -> Unit,
     onUpdateBetweenWorkoutRestSeconds: (Int) -> Unit,
     onSetSoundEnabled: (Boolean) -> Unit,
     onUpdateReminder: (ReminderConfig) -> Unit,
@@ -198,25 +189,14 @@ fun SettingsScreen(
             )
         }
 
-        item(key = "row_goal") {
+        item(key = "row_rest_workout") {
             SettingsActionTile(
-                icon = Icons.Filled.Flag,
-                title = stringResource(R.string.settings_goal),
-                valueText = "${settings.dailyGoalMinutes}p",
-                tint = MaterialTheme.colorScheme.primary,
-                onClick = { activeSheet = SettingsSheetType.GOAL },
-                tag = "settings_tile_goal"
-            )
-        }
-
-        item(key = "row_tempo") {
-            SettingsActionTile(
-                icon = Icons.Filled.Timer,
-                title = stringResource(R.string.settings_tempo),
-                valueText = "${settings.defaultRestSeconds}s / ${settings.defaultBetweenWorkoutRestSeconds}s",
+                icon = Icons.Filled.HourglassTop,
+                title = stringResource(R.string.settings_rest_workout_sec),
+                valueText = "${settings.defaultBetweenWorkoutRestSeconds}s",
                 tint = MaterialTheme.colorScheme.tertiary,
-                onClick = { activeSheet = SettingsSheetType.TEMPO },
-                tag = "settings_tile_tempo"
+                onClick = { activeSheet = SettingsSheetType.REST_WORKOUT },
+                tag = "settings_tile_rest_workout"
             )
         }
 
@@ -373,89 +353,22 @@ fun SettingsScreen(
                         }
                     }
 
-                    SettingsSheetType.GOAL -> {
+                    SettingsSheetType.REST_WORKOUT -> {
                         SheetTitleHeader(
-                            icon = Icons.Filled.Flag,
-                            title = "${stringResource(R.string.settings_goal)} · ${settings.dailyGoalMinutes}p",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(listOf(10, 15, 20, 30, 45, 60, 90)) { mins ->
-                                FilterChip(
-                                    selected = settings.dailyGoalMinutes == mins,
-                                    onClick = { onUpdateDailyGoal(mins) },
-                                    label = {
-                                        Text(
-                                            "${mins}p",
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontFeatureSettings = "tnum"
-                                            )
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    SettingsSheetType.TEMPO -> {
-                        SheetTitleHeader(
-                            icon = Icons.Filled.Timer,
-                            title = stringResource(R.string.settings_tempo),
+                            icon = Icons.Filled.HourglassTop,
+                            title = "${stringResource(R.string.settings_rest_workout_sec)} · ${settings.defaultBetweenWorkoutRestSeconds}s",
                             tint = MaterialTheme.colorScheme.tertiary
                         )
 
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                IconBadgeBox(icon = Icons.Filled.SelfImprovement, tint = MaterialTheme.colorScheme.secondary, size = 34.dp, iconSize = 18.dp)
-                                Text(
-                                    text = "${stringResource(R.string.settings_rest_set_sec)} · ${settings.defaultRestSeconds}s",
-                                    style = MaterialTheme.typography.titleSmall
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(listOf(15, 20, 30, 45, 60, 90, 120, 180)) { sec ->
+                                CompactSecondsPill(
+                                    value = "${sec}s",
+                                    selected = settings.defaultBetweenWorkoutRestSeconds == sec,
+                                    accent = MaterialTheme.colorScheme.tertiary,
+                                    onAccent = MaterialTheme.colorScheme.onTertiary,
+                                    onClick = { onUpdateBetweenWorkoutRestSeconds(sec) }
                                 )
-                            }
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(listOf(10, 15, 20, 30, 45, 60)) { sec ->
-                                    CompactSecondsPill(
-                                        value = "${sec}s",
-                                        selected = settings.defaultRestSeconds == sec,
-                                        accent = MaterialTheme.colorScheme.secondary,
-                                        onAccent = MaterialTheme.colorScheme.onSecondary,
-                                        onClick = { onUpdateRestSeconds(sec) }
-                                    )
-                                }
-                            }
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                IconBadgeBox(icon = Icons.Filled.HourglassTop, tint = MaterialTheme.colorScheme.tertiary, size = 34.dp, iconSize = 18.dp)
-                                Text(
-                                    text = "${stringResource(R.string.settings_rest_workout_sec)} · ${settings.defaultBetweenWorkoutRestSeconds}s",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                            }
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(listOf(30, 45, 60, 90, 120)) { sec ->
-                                    CompactSecondsPill(
-                                        value = "${sec}s",
-                                        selected = settings.defaultBetweenWorkoutRestSeconds == sec,
-                                        accent = MaterialTheme.colorScheme.tertiary,
-                                        onAccent = MaterialTheme.colorScheme.onTertiary,
-                                        onClick = { onUpdateBetweenWorkoutRestSeconds(sec) }
-                                    )
-                                }
                             }
                         }
 

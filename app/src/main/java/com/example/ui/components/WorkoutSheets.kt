@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Remove
@@ -202,7 +201,7 @@ fun WorkoutSummarySheet(
                 }
             }
 
-            // 4-Metric Compact Grid: Sets, Total Reps, Set Rest, Workout Rest
+            // 3-Metric Compact Grid: Sets, Total Reps, Set Rest
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -226,13 +225,6 @@ fun WorkoutSummarySheet(
                     value = "${workout.restSeconds}s",
                     label = "Nghỉ hiệp",
                     tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.weight(1f)
-                )
-                SummaryStatBox(
-                    icon = Icons.Filled.HourglassTop,
-                    value = "${workout.betweenWorkoutRestSeconds}s",
-                    label = "Nghỉ bài",
-                    tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -469,9 +461,6 @@ fun WorkoutEditorSheet(
 
     val workSeconds = existing?.workSeconds ?: defaultWorkSeconds
     var restSeconds by remember(existing?.id) { mutableIntStateOf(existing?.restSeconds ?: defaultRestSeconds) }
-    var betweenWorkoutRestSeconds by remember(existing?.id) {
-        mutableIntStateOf(existing?.betweenWorkoutRestSeconds ?: defaultBetweenWorkoutRestSeconds)
-    }
     var selectedMuscles by remember(existing?.id) { mutableStateOf(existing?.muscleGroups.orEmpty()) }
     var exercisesText by remember(existing?.id) {
         mutableStateOf(
@@ -778,16 +767,6 @@ fun WorkoutEditorSheet(
                         onIncrement = { restSeconds = (restSeconds + 5).coerceAtMost(180) },
                         testTagPrefix = "editor_rest"
                     )
-
-                    StepperSettingRow(
-                        icon = Icons.Filled.HourglassTop,
-                        label = stringResource(R.string.workouts_rest_workout),
-                        valueText = "${betweenWorkoutRestSeconds}s",
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        onDecrement = { betweenWorkoutRestSeconds = (betweenWorkoutRestSeconds - 5).coerceAtLeast(10) },
-                        onIncrement = { betweenWorkoutRestSeconds = (betweenWorkoutRestSeconds + 5).coerceAtMost(300) },
-                        testTagPrefix = "editor_workout_rest"
-                    )
                 }
             }
 
@@ -831,7 +810,7 @@ fun WorkoutEditorSheet(
                             .filter { it.isNotBlank() }
                         val exCount = parsed.size.coerceAtLeast(1)
                         val totalSec = exCount * (sets * workSeconds + (sets - 1).coerceAtLeast(0) * restSeconds) +
-                            (exCount - 1).coerceAtLeast(0) * betweenWorkoutRestSeconds
+                            (exCount - 1).coerceAtLeast(0) * defaultBetweenWorkoutRestSeconds
                         val computedMinutes = ((totalSec + 59) / 60).coerceIn(1, 180)
                         onSave(
                             existing,
@@ -843,7 +822,7 @@ fun WorkoutEditorSheet(
                             parsedTotalReps,
                             workSeconds,
                             restSeconds,
-                            betweenWorkoutRestSeconds,
+                            defaultBetweenWorkoutRestSeconds,
                             selectedMuscles,
                             pickedImagePath,
                             keepInToday

@@ -468,7 +468,7 @@ private fun PrivateWorkoutRow(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "${formatRepsDistribution(item.totalReps, item.sets)} · ${item.restSeconds}s/${item.betweenWorkoutRestSeconds}s",
+                        text = "${formatRepsDistribution(item.totalReps, item.sets)} · ${item.restSeconds}s",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontFeatureSettings = "tnum"
@@ -577,7 +577,7 @@ private fun LibraryWorkoutRow(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "${formatRepsDistribution(item.totalReps, item.sets)} · ${item.restSeconds}s/${item.betweenWorkoutRestSeconds}s",
+                        text = "${formatRepsDistribution(item.totalReps, item.sets)} · ${item.restSeconds}s",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontFeatureSettings = "tnum"
