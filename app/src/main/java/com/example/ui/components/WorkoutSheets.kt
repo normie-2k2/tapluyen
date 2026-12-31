@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -84,7 +83,6 @@ import com.example.ui.theme.OrangeGlowBright
 import com.example.ui.theme.OrangeGlowDeep
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -254,62 +252,6 @@ fun WorkoutSummarySheet(
                 }
             }
 
-            // Exercise list
-            if (workout.exercises.isNotEmpty()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, subtleCardBorderColor()),
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        workout.exercises.forEachIndexed { idx, ex ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = String.format(Locale.US, "%d", idx + 1),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Text(
-                                    text = ex,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = distLabel,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             // Action Buttons: Edit + Start
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -462,11 +404,6 @@ fun WorkoutEditorSheet(
     val workSeconds = existing?.workSeconds ?: defaultWorkSeconds
     var restSeconds by remember(existing?.id) { mutableIntStateOf(existing?.restSeconds ?: defaultRestSeconds) }
     var selectedMuscles by remember(existing?.id) { mutableStateOf(existing?.muscleGroups.orEmpty()) }
-    var exercisesText by remember(existing?.id) {
-        mutableStateOf(
-            existing?.exercises?.joinToString(", ") ?: "Squat, Push-up, Plank"
-        )
-    }
     var pickedImagePath by remember(existing?.id) { mutableStateOf(existing?.imagePath) }
     val keepInToday = existing?.inTodayPlan ?: false
 
@@ -770,19 +707,6 @@ fun WorkoutEditorSheet(
                 }
             }
 
-            // Exercises input
-            OutlinedTextField(
-                value = exercisesText,
-                onValueChange = { exercisesText = it },
-                label = { Text("Động tác (,)") },
-                minLines = 2,
-                maxLines = 4,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("create_workout_exercises_input")
-            )
-
             // Gradient Save CTA Button
             val canSave = title.isNotBlank() && parsedTotalReps >= 1
             Box(
@@ -805,19 +729,15 @@ fun WorkoutEditorSheet(
                         }
                     )
                     .clickable(enabled = canSave) {
-                        val parsed = exercisesText.split(",", "\n")
-                            .map { it.trim() }
-                            .filter { it.isNotBlank() }
-                        val exCount = parsed.size.coerceAtLeast(1)
-                        val totalSec = exCount * (sets * workSeconds + (sets - 1).coerceAtLeast(0) * restSeconds) +
-                            (exCount - 1).coerceAtLeast(0) * defaultBetweenWorkoutRestSeconds
+                        val cleanTitle = title.trim()
+                        val totalSec = sets * workSeconds + (sets - 1).coerceAtLeast(0) * restSeconds
                         val computedMinutes = ((totalSec + 59) / 60).coerceIn(1, 180)
                         onSave(
                             existing,
-                            title.trim(),
+                            cleanTitle,
                             category,
                             computedMinutes,
-                            parsed,
+                            listOf(cleanTitle),
                             sets,
                             parsedTotalReps,
                             workSeconds,

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p1.9";
+  const APP_VERSION = "p2.0";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -551,20 +551,6 @@
         el("span", { class: "per-set-pill mono", text: `H${idx + 1}: ${cnt}` })
       )));
 
-      const exCard = el("div", { class: "card", style: "display:flex;flex-direction:column;gap:8px;padding:12px" });
-      workout.exercises.forEach((ex, i) => {
-        exCard.appendChild(el("div", { style: "display:flex;align-items:center;gap:10px" }, [
-          el("span", { class: "pill mono", style: "width:26px;height:26px;padding:0;justify-content:center;font-size:11px", text: String(i + 1) }),
-          el("span", { style: "flex:1;font-size:14px", text: ex }),
-          el("span", {
-            class: "mono",
-            style: "font-size:12px;font-weight:800;color:var(--orange)",
-            text: distLabel
-          })
-        ]));
-      });
-      body.appendChild(exCard);
-
       body.appendChild(el("div", { style: "display:grid;grid-template-columns:1fr 1.3fr;gap:10px" }, [
         el("button", {
           class: "btn-outline",
@@ -590,7 +576,6 @@
     let restSec = existing ? existing.restSeconds : state.settings.defaultRestSeconds;
     const globalBetweenRestSec = state.settings.defaultBetweenWorkoutRestSeconds || 60;
     let muscles = existing ? [...(existing.muscleGroups || [])] : [];
-    let exercisesText = existing ? existing.exercises.join(", ") : "Squat, Push-up, Plank";
     let imageData = existing ? existing.imageData : null;
     const keepInToday = existing ? existing.inTodayPlan : false;
 
@@ -704,25 +689,14 @@
       ]);
       body.appendChild(stepBox);
 
-      const exInput = el("textarea", {
-        class: "textarea",
-        rows: 2,
-        placeholder: "Động tác (,)",
-        onInput: (e) => { exercisesText = e.target.value; }
-      });
-      exInput.value = exercisesText;
-      body.appendChild(exInput);
-
       body.appendChild(el("button", {
         class: "btn-primary",
         onClick: () => {
           const cleanTitle = title.trim();
           if (!cleanTitle) { showToast("Nhập tên bài"); return; }
-          const parsedEx = exercisesText.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
-          const safeEx = parsedEx.length ? parsedEx : [cleanTitle];
+          const safeEx = [cleanTitle];
           const safeTotalReps = Math.max(1, Math.min(2000, Number(totalReps) || 36));
-          const totalSec = safeEx.length * (sets * workSec + Math.max(0, sets - 1) * restSec) +
-            Math.max(0, safeEx.length - 1) * globalBetweenRestSec;
+          const totalSec = sets * workSec + Math.max(0, sets - 1) * restSec;
           const computedDuration = Math.max(1, Math.min(180, Math.ceil(totalSec / 60)));
           if (existing) {
             Object.assign(existing, {
@@ -793,9 +767,9 @@
     const targets = distributeRepsPerSet(safeTotal, safeSets);
     const setRest = wk.restSeconds || state.settings.defaultRestSeconds || 15;
     const workoutRest = state.settings.defaultBetweenWorkoutRestSeconds || 60;
-    const items = (wk.exercises.length ? wk.exercises : [wk.title]).map((ex, i) => ({
-      id: `${wk.id}_${i}`,
-      title: ex,
+    const items = [{
+      id: `${wk.id}_0`,
+      title: wk.title,
       category: wk.category,
       sets: safeSets,
       totalReps: safeTotal,
@@ -805,7 +779,7 @@
       setRestSeconds: setRest,
       betweenWorkoutRestSeconds: workoutRest,
       imageData: wk.imageData
-    }));
+    }];
     beginSession(wk.title, wk.category, wk.calories || wk.durationMinutes * 8, items);
   }
 

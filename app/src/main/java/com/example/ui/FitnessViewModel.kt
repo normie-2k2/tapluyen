@@ -271,27 +271,24 @@ class FitnessViewModel(
         val safeSets = workout.sets.coerceIn(1, 20)
         val safeTotalReps = workout.totalReps.coerceIn(1, 2000)
         val targets = distributeRepsPerSet(safeTotalReps, safeSets)
-        val rawExercises = workout.exercises.ifEmpty { listOf(workout.title) }
-        val list = rawExercises.mapIndexed { idx, name ->
-            SessionExercise(
-                id = "${workout.id}_$idx",
-                title = name,
-                category = workout.category,
-                sets = safeSets,
-                totalReps = safeTotalReps,
-                setTargets = targets,
-                completedSets = List(safeSets) { false },
-                workSeconds = workSec,
-                setRestSeconds = setRestSec,
-                betweenWorkoutRestSeconds = workoutRestSec,
-                imagePath = workout.imagePath
-            )
-        }
+        val item = SessionExercise(
+            id = "${workout.id}_0",
+            title = workout.title,
+            category = workout.category,
+            sets = safeSets,
+            totalReps = safeTotalReps,
+            setTargets = targets,
+            completedSets = List(safeSets) { false },
+            workSeconds = workSec,
+            setRestSeconds = setRestSec,
+            betweenWorkoutRestSeconds = workoutRestSec,
+            imagePath = workout.imagePath
+        )
         beginSession(
             title = workout.title,
             category = workout.category,
             caloriesEstimate = workout.calories,
-            exercises = list
+            exercises = listOf(item)
         )
     }
 
