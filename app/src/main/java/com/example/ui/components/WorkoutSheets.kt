@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -31,13 +32,13 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -69,12 +70,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.WorkoutCategory
 import com.example.data.WorkoutItem
+import com.example.data.distributeRepsPerSet
+import com.example.data.formatRepsDistribution
 import com.example.data.local.ImageStorageHelper
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.OrangeGlowBright
@@ -94,6 +98,13 @@ fun WorkoutSummarySheet(
     onTogglePrivate: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val perSetBreakdown = remember(workout.totalReps, workout.sets) {
+        distributeRepsPerSet(workout.totalReps, workout.sets)
+    }
+    val distLabel = remember(workout.totalReps, workout.sets) {
+        formatRepsDistribution(workout.totalReps, workout.sets)
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -134,8 +145,11 @@ fun WorkoutSummarySheet(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = workout.category.labelVi,
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "${workout.durationMinutes}p · $distLabel",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = workoutCategoryAccent(workout.category)
                     )
                 }
@@ -188,7 +202,7 @@ fun WorkoutSummarySheet(
                 }
             }
 
-            // 4-Metric Compact Grid: Sets, Reps, Rest, Total Min
+            // 4-Metric Compact Grid: Sets, Total Reps, Set Rest, Workout Rest
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -202,7 +216,7 @@ fun WorkoutSummarySheet(
                 )
                 SummaryStatBox(
                     icon = Icons.Filled.FitnessCenter,
-                    value = "${workout.reps}",
+                    value = "${workout.totalReps}",
                     label = stringResource(R.string.workouts_reps),
                     tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f)
@@ -210,17 +224,42 @@ fun WorkoutSummarySheet(
                 SummaryStatBox(
                     icon = Icons.Filled.SelfImprovement,
                     value = "${workout.restSeconds}s",
-                    label = stringResource(R.string.workouts_rest),
+                    label = "Nghỉ hiệp",
                     tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.weight(1f)
                 )
                 SummaryStatBox(
-                    icon = Icons.Outlined.Timer,
-                    value = "${workout.durationMinutes}p",
-                    label = "${workout.calories}",
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    icon = Icons.Filled.HourglassTop,
+                    value = "${workout.betweenWorkoutRestSeconds}s",
+                    label = "Nghỉ bài",
+                    tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            // Per-set breakdown strip
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                perSetBreakdown.forEachIndexed { idx, count ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, subtleCardBorderColor()),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = "H${idx + 1}: $count",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
 
             // Exercise list
@@ -265,7 +304,7 @@ fun WorkoutSummarySheet(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = "${workout.sets} × ${workout.reps}",
+                                    text = distLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.Bold,
@@ -397,6 +436,7 @@ fun WorkoutEditorSheet(
     allMuscleGroups: List<String>,
     defaultWorkSeconds: Int,
     defaultRestSeconds: Int,
+    defaultBetweenWorkoutRestSeconds: Int,
     onDismiss: () -> Unit,
     onSave: (
         existing: WorkoutItem?,
@@ -405,9 +445,10 @@ fun WorkoutEditorSheet(
         durationMinutes: Int,
         exercises: List<String>,
         sets: Int,
-        reps: Int,
+        totalReps: Int,
         workSeconds: Int,
         restSeconds: Int,
+        betweenWorkoutRestSeconds: Int,
         muscleGroups: List<String>,
         imagePath: String?,
         addToToday: Boolean
@@ -420,9 +461,17 @@ fun WorkoutEditorSheet(
     var title by remember(existing?.id) { mutableStateOf(existing?.title.orEmpty()) }
     val category = existing?.category ?: WorkoutCategory.FULL_BODY
     var sets by remember(existing?.id) { mutableIntStateOf(existing?.sets ?: 3) }
-    var reps by remember(existing?.id) { mutableIntStateOf(existing?.reps ?: 12) }
+    var totalRepsText by remember(existing?.id) { mutableStateOf((existing?.totalReps ?: 36).toString()) }
+    val parsedTotalReps = (totalRepsText.toIntOrNull() ?: 1).coerceIn(1, 2000)
+    val perSetPreview = remember(parsedTotalReps, sets) {
+        distributeRepsPerSet(parsedTotalReps, sets)
+    }
+
     val workSeconds = existing?.workSeconds ?: defaultWorkSeconds
     var restSeconds by remember(existing?.id) { mutableIntStateOf(existing?.restSeconds ?: defaultRestSeconds) }
+    var betweenWorkoutRestSeconds by remember(existing?.id) {
+        mutableIntStateOf(existing?.betweenWorkoutRestSeconds ?: defaultBetweenWorkoutRestSeconds)
+    }
     var selectedMuscles by remember(existing?.id) { mutableStateOf(existing?.muscleGroups.orEmpty()) }
     var exercisesText by remember(existing?.id) {
         mutableStateOf(
@@ -562,7 +611,7 @@ fun WorkoutEditorSheet(
                 }
             }
 
-            // Detailed setup: Sets + Quantity (Reps) + Rest Seconds steppers
+            // Detailed setup: Sets (default 3) + Total Quantity (auto-divided per set) + Set Rest + Workout Rest
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, subtleCardBorderColor()),
@@ -570,8 +619,8 @@ fun WorkoutEditorSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     StepperSettingRow(
                         icon = Icons.Filled.Repeat,
@@ -582,23 +631,162 @@ fun WorkoutEditorSheet(
                         onIncrement = { sets = (sets + 1).coerceAtMost(20) },
                         testTagPrefix = "editor_sets"
                     )
-                    StepperSettingRow(
-                        icon = Icons.Filled.FitnessCenter,
-                        label = stringResource(R.string.workouts_reps),
-                        valueText = "$reps",
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        onDecrement = { reps = (reps - 1).coerceAtLeast(1) },
-                        onIncrement = { reps = (reps + 1).coerceAtMost(200) },
-                        testTagPrefix = "editor_reps"
-                    )
+
+                    // Total reps direct input + quick stepper + live auto-division per set
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                IconBadgeBox(
+                                    icon = Icons.Filled.FitnessCenter,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    size = 32.dp,
+                                    iconSize = 17.dp,
+                                    cornerRadius = 10.dp
+                                )
+                                Text(
+                                    text = stringResource(R.string.workouts_total_reps),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .clickable {
+                                            val next = (parsedTotalReps - 5).coerceAtLeast(1)
+                                            totalRepsText = next.toString()
+                                        }
+                                        .testTag("editor_total_reps_minus"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Remove,
+                                        contentDescription = "-",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                OutlinedTextField(
+                                    value = totalRepsText,
+                                    onValueChange = { raw ->
+                                        val digits = raw.filter { it.isDigit() }.take(4)
+                                        totalRepsText = digits
+                                    },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    textStyle = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum",
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .width(78.dp)
+                                        .testTag("editor_total_reps_input")
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f))
+                                        .clickable {
+                                            val next = (parsedTotalReps + 5).coerceAtMost(2000)
+                                            totalRepsText = next.toString()
+                                        }
+                                        .testTag("editor_total_reps_plus"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Add,
+                                        contentDescription = "+",
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Auto-divided per-set preview strip
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, subtleCardBorderColor()),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("editor_per_set_preview")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "${stringResource(R.string.workouts_per_set)} (${perSetPreview.size} hiệp)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    perSetPreview.forEachIndexed { idx, count ->
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "H${idx + 1}: $count",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     StepperSettingRow(
                         icon = Icons.Filled.SelfImprovement,
-                        label = stringResource(R.string.workouts_rest),
+                        label = stringResource(R.string.workouts_rest_set),
                         valueText = "${restSeconds}s",
                         tint = MaterialTheme.colorScheme.secondary,
                         onDecrement = { restSeconds = (restSeconds - 5).coerceAtLeast(5) },
                         onIncrement = { restSeconds = (restSeconds + 5).coerceAtMost(180) },
                         testTagPrefix = "editor_rest"
+                    )
+
+                    StepperSettingRow(
+                        icon = Icons.Filled.HourglassTop,
+                        label = stringResource(R.string.workouts_rest_workout),
+                        valueText = "${betweenWorkoutRestSeconds}s",
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        onDecrement = { betweenWorkoutRestSeconds = (betweenWorkoutRestSeconds - 5).coerceAtLeast(10) },
+                        onIncrement = { betweenWorkoutRestSeconds = (betweenWorkoutRestSeconds + 5).coerceAtMost(300) },
+                        testTagPrefix = "editor_workout_rest"
                     )
                 }
             }
@@ -617,7 +805,7 @@ fun WorkoutEditorSheet(
             )
 
             // Gradient Save CTA Button
-            val canSave = title.isNotBlank()
+            val canSave = title.isNotBlank() && parsedTotalReps >= 1
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -641,8 +829,10 @@ fun WorkoutEditorSheet(
                         val parsed = exercisesText.split(",", "\n")
                             .map { it.trim() }
                             .filter { it.isNotBlank() }
-                        val computedMinutes = ((parsed.size.coerceAtLeast(1) * sets * (workSeconds + restSeconds) + 59) / 60)
-                            .coerceIn(1, 180)
+                        val exCount = parsed.size.coerceAtLeast(1)
+                        val totalSec = exCount * (sets * workSeconds + (sets - 1).coerceAtLeast(0) * restSeconds) +
+                            (exCount - 1).coerceAtLeast(0) * betweenWorkoutRestSeconds
+                        val computedMinutes = ((totalSec + 59) / 60).coerceIn(1, 180)
                         onSave(
                             existing,
                             title.trim(),
@@ -650,9 +840,10 @@ fun WorkoutEditorSheet(
                             computedMinutes,
                             parsed,
                             sets,
-                            reps,
+                            parsedTotalReps,
                             workSeconds,
                             restSeconds,
+                            betweenWorkoutRestSeconds,
                             selectedMuscles,
                             pickedImagePath,
                             keepInToday

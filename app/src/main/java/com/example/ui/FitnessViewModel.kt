@@ -9,6 +9,7 @@ import com.example.data.FitnessRepository
 import com.example.data.WorkoutCategory
 import com.example.data.WorkoutItem
 import com.example.data.WorkoutLog
+import com.example.data.distributeRepsPerSet
 import com.example.reminder.ReminderConfig
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -26,17 +27,31 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.math.ceil
 
+enum class SessionPhase {
+    WORK,
+    SET_REST,
+    WORKOUT_REST,
+    COMPLETED
+}
+
 data class SessionExercise(
     val id: String,
     val title: String,
     val category: WorkoutCategory,
     val sets: Int = 3,
-    val reps: Int = 12,
-    val workSeconds: Int,
-    val restSeconds: Int,
-    val imagePath: String? = null,
-    val completed: Boolean = false
-)
+    val totalReps: Int = 36,
+    val setTargets: List<Int> = distributeRepsPerSet(totalReps, sets),
+    val completedSets: List<Boolean> = List(sets.coerceIn(1, 20)) { false },
+    val workSeconds: Int = 45,
+    val setRestSeconds: Int = 15,
+    val betweenWorkoutRestSeconds: Int = 60,
+    val imagePath: String? = null
+) {
+    val completed: Boolean
+        get() = completedSets.isNotEmpty() && completedSets.all { it }
+    val completedSetCount: Int
+        get() = completedSets.count { it }
+}
 
 data class ActiveSessionState(
     val sessionTitle: String,
@@ -44,12 +59,21 @@ data class ActiveSessionState(
     val totalCaloriesEstimate: Int,
     val items: List<SessionExercise>,
     val currentIndex: Int = 0,
-    val isRestPhase: Boolean = false,
-    val remainingSeconds: Int,
-    val phaseTotalSeconds: Int,
-    val elapsedSeconds: Int = 0,
+    val currentSetIndex: Int = 0,
+    val phase: SessionPhase = SessionPhase.WORK,
+    val setElapsedSeconds: Int = 0,
+    val remainingSeconds: Int = 0,
+    val phaseTotalSeconds: Int = 1,
+    val totalElapsedSeconds: Int = 0,
     val isRunning: Boolean = true
-)
+) {
+    val isRestPhase: Boolean
+        get() = phase == SessionPhase.SET_REST || phase == SessionPhase.WORKOUT_REST
+    val totalSetsCount: Int
+        get() = items.sumOf { it.sets }
+    val completedSetsTotal: Int
+        get() = items.sumOf { it.completedSetCount }
+}
 
 data class DashboardState(
     val settings: AppSettings,
@@ -125,9 +149,10 @@ class FitnessViewModel(
         durationMinutes: Int,
         exercises: List<String>,
         sets: Int,
-        reps: Int,
+        totalReps: Int,
         workSeconds: Int,
         restSeconds: Int,
+        betweenWorkoutRestSeconds: Int,
         muscleGroups: List<String>,
         imagePath: String?,
         addToToday: Boolean
@@ -141,10 +166,11 @@ class FitnessViewModel(
                     durationMinutes = durationMinutes,
                     calories = estimatedCalories,
                     exercises = exercises,
-                    sets = sets,
-                    reps = reps.coerceIn(1, 200),
+                    sets = sets.coerceIn(1, 20),
+                    totalReps = totalReps.coerceIn(1, 2000),
                     workSeconds = workSeconds,
-                    restSeconds = restSeconds,
+                    restSeconds = restSeconds.coerceIn(5, 180),
+                    betweenWorkoutRestSeconds = betweenWorkoutRestSeconds.coerceIn(10, 300),
                     muscleGroups = muscleGroups,
                     imagePath = imagePath,
                     inTodayPlan = addToToday,
@@ -158,10 +184,11 @@ class FitnessViewModel(
                     durationMinutes = durationMinutes,
                     calories = estimatedCalories,
                     exercises = exercises,
-                    sets = sets,
-                    reps = reps.coerceIn(1, 200),
+                    sets = sets.coerceIn(1, 20),
+                    totalReps = totalReps.coerceIn(1, 2000),
                     workSeconds = workSeconds,
-                    restSeconds = restSeconds,
+                    restSeconds = restSeconds.coerceIn(5, 180),
+                    betweenWorkoutRestSeconds = betweenWorkoutRestSeconds.coerceIn(10, 300),
                     muscleGroups = muscleGroups,
                     imagePath = imagePath,
                     builtIn = false,
@@ -205,6 +232,10 @@ class FitnessViewModel(
         repository.updateDefaultRestSeconds(seconds)
     }
 
+    fun updateDefaultBetweenWorkoutRestSeconds(seconds: Int) {
+        repository.updateDefaultBetweenWorkoutRestSeconds(seconds)
+    }
+
     fun setSoundEnabled(enabled: Boolean) {
         repository.setSoundEnabled(enabled)
     }
@@ -235,20 +266,26 @@ class FitnessViewModel(
     fun startWorkoutPlan(workout: WorkoutItem) {
         val settings = dashboard.value.settings
         val workSec = workout.workSeconds.takeIf { it >= 10 } ?: settings.defaultWorkSeconds
-        val restSec = workout.restSeconds.takeIf { it >= 5 } ?: settings.defaultRestSeconds
-        val totalSets = workout.sets.coerceIn(1, 20)
-        val totalReps = workout.reps.coerceIn(1, 200)
-        val list = workout.exercises.ifEmpty { listOf(workout.title) }.mapIndexed { idx, name ->
+        val setRestSec = workout.restSeconds.takeIf { it >= 5 } ?: settings.defaultRestSeconds
+        val workoutRestSec = workout.betweenWorkoutRestSeconds.takeIf { it >= 10 }
+            ?: settings.defaultBetweenWorkoutRestSeconds
+        val safeSets = workout.sets.coerceIn(1, 20)
+        val safeTotalReps = workout.totalReps.coerceIn(1, 2000)
+        val targets = distributeRepsPerSet(safeTotalReps, safeSets)
+        val rawExercises = workout.exercises.ifEmpty { listOf(workout.title) }
+        val list = rawExercises.mapIndexed { idx, name ->
             SessionExercise(
                 id = "${workout.id}_$idx",
                 title = name,
                 category = workout.category,
-                sets = totalSets,
-                reps = totalReps,
+                sets = safeSets,
+                totalReps = safeTotalReps,
+                setTargets = targets,
+                completedSets = List(safeSets) { false },
                 workSeconds = workSec,
-                restSeconds = if (idx == workout.exercises.lastIndex) 0 else restSec,
-                imagePath = workout.imagePath,
-                completed = false
+                setRestSeconds = setRestSec,
+                betweenWorkoutRestSeconds = workoutRestSec,
+                imagePath = workout.imagePath
             )
         }
         beginSession(
@@ -273,17 +310,24 @@ class FitnessViewModel(
         }
         val settings = current.settings
         val items = todayList.mapIndexed { idx, wk ->
-            val approxWork = (wk.durationMinutes * 60).coerceIn(30, 1800)
+            val safeSets = wk.sets.coerceIn(1, 20)
+            val safeTotalReps = wk.totalReps.coerceIn(1, 2000)
+            val targets = distributeRepsPerSet(safeTotalReps, safeSets)
+            val setRestSec = wk.restSeconds.takeIf { it >= 5 } ?: settings.defaultRestSeconds
+            val workoutRestSec = wk.betweenWorkoutRestSeconds.takeIf { it >= 10 }
+                ?: settings.defaultBetweenWorkoutRestSeconds
             SessionExercise(
                 id = "today_${wk.id}_$idx",
                 title = wk.title,
                 category = wk.category,
-                sets = wk.sets.coerceIn(1, 20),
-                reps = wk.reps.coerceIn(1, 200),
-                workSeconds = approxWork,
-                restSeconds = if (idx == todayList.lastIndex) 0 else settings.defaultRestSeconds,
-                imagePath = wk.imagePath,
-                completed = false
+                sets = safeSets,
+                totalReps = safeTotalReps,
+                setTargets = targets,
+                completedSets = List(safeSets) { false },
+                workSeconds = wk.workSeconds.takeIf { it >= 10 } ?: settings.defaultWorkSeconds,
+                setRestSeconds = setRestSec,
+                betweenWorkoutRestSeconds = workoutRestSec,
+                imagePath = wk.imagePath
             )
         }
         beginSession(
@@ -300,17 +344,19 @@ class FitnessViewModel(
         caloriesEstimate: Int,
         exercises: List<SessionExercise>
     ) {
-        val first = exercises.firstOrNull() ?: return
+        if (exercises.isEmpty()) return
         _activeSession.value = ActiveSessionState(
             sessionTitle = title,
             primaryCategory = category,
             totalCaloriesEstimate = caloriesEstimate,
             items = exercises,
             currentIndex = 0,
-            isRestPhase = false,
-            remainingSeconds = first.workSeconds,
-            phaseTotalSeconds = first.workSeconds,
-            elapsedSeconds = 0,
+            currentSetIndex = 0,
+            phase = SessionPhase.WORK,
+            setElapsedSeconds = 0,
+            remainingSeconds = 0,
+            phaseTotalSeconds = 1,
+            totalElapsedSeconds = 0,
             isRunning = true
         )
         restartTimerLoop()
@@ -318,31 +364,198 @@ class FitnessViewModel(
 
     fun toggleSessionPlayPause() {
         val s = _activeSession.value ?: return
-        _activeSession.value = s.copy(isRunning = !s.isRunning)
-        if (!s.isRunning) restartTimerLoop() else timerJob?.cancel()
+        if (s.phase == SessionPhase.COMPLETED) return
+        val nextRunning = !s.isRunning
+        _activeSession.value = s.copy(isRunning = nextRunning)
+        if (nextRunning) restartTimerLoop() else timerJob?.cancel()
+    }
+
+    fun completeCurrentSet() {
+        val s = _activeSession.value ?: return
+        when (s.phase) {
+            SessionPhase.SET_REST, SessionPhase.WORKOUT_REST -> {
+                skipRest()
+                return
+            }
+            SessionPhase.COMPLETED -> {
+                finishAndSaveSession()
+                return
+            }
+            SessionPhase.WORK -> Unit
+        }
+        val current = s.items.getOrNull(s.currentIndex) ?: return
+        val setIdx = s.currentSetIndex.coerceIn(0, current.sets - 1)
+        val updatedSets = current.completedSets.mapIndexed { idx, done ->
+            if (idx == setIdx) true else done
+        }
+        val updatedItem = current.copy(completedSets = updatedSets)
+        val updatedItems = s.items.mapIndexed { idx, ex ->
+            if (idx == s.currentIndex) updatedItem else ex
+        }
+
+        // 1. Check for remaining incomplete set in the same exercise
+        val nextSetInSame = ((setIdx + 1) until updatedItem.sets)
+            .firstOrNull { !updatedSets[it] }
+            ?: updatedSets.indexOfFirst { !it }.takeIf { it >= 0 }
+
+        if (nextSetInSame != null) {
+            playBeep(short = true)
+            val restSec = updatedItem.setRestSeconds
+            if (restSec > 0) {
+                _activeSession.value = s.copy(
+                    items = updatedItems,
+                    currentSetIndex = nextSetInSame,
+                    phase = SessionPhase.SET_REST,
+                    setElapsedSeconds = 0,
+                    remainingSeconds = restSec,
+                    phaseTotalSeconds = restSec,
+                    isRunning = true
+                )
+            } else {
+                _activeSession.value = s.copy(
+                    items = updatedItems,
+                    currentSetIndex = nextSetInSame,
+                    phase = SessionPhase.WORK,
+                    setElapsedSeconds = 0,
+                    remainingSeconds = 0,
+                    phaseTotalSeconds = 1,
+                    isRunning = true
+                )
+            }
+            restartTimerLoop()
+            return
+        }
+
+        // 2. Current exercise finished -> find next exercise with incomplete sets
+        val nextExIdx = ((s.currentIndex + 1) until updatedItems.size)
+            .firstOrNull { !updatedItems[it].completed }
+            ?: updatedItems.indexOfFirst { !it.completed }.takeIf { it >= 0 }
+
+        if (nextExIdx != null) {
+            playBeep(short = true)
+            val nextEx = updatedItems[nextExIdx]
+            val nextExSetIdx = nextEx.completedSets.indexOfFirst { !it }.coerceAtLeast(0)
+            val workoutRestSec = updatedItem.betweenWorkoutRestSeconds
+            if (workoutRestSec > 0) {
+                _activeSession.value = s.copy(
+                    items = updatedItems,
+                    currentIndex = nextExIdx,
+                    currentSetIndex = nextExSetIdx,
+                    phase = SessionPhase.WORKOUT_REST,
+                    setElapsedSeconds = 0,
+                    remainingSeconds = workoutRestSec,
+                    phaseTotalSeconds = workoutRestSec,
+                    isRunning = true
+                )
+            } else {
+                _activeSession.value = s.copy(
+                    items = updatedItems,
+                    currentIndex = nextExIdx,
+                    currentSetIndex = nextExSetIdx,
+                    phase = SessionPhase.WORK,
+                    setElapsedSeconds = 0,
+                    remainingSeconds = 0,
+                    phaseTotalSeconds = 1,
+                    isRunning = true
+                )
+            }
+            restartTimerLoop()
+            return
+        }
+
+        // 3. All sets of all exercises completed!
+        timerJob?.cancel()
+        playBeep(short = false)
+        _activeSession.value = s.copy(
+            items = updatedItems,
+            phase = SessionPhase.COMPLETED,
+            remainingSeconds = 0,
+            isRunning = false
+        )
+    }
+
+    fun skipRest() {
+        val s = _activeSession.value ?: return
+        if (!s.isRestPhase) return
+        playBeep(short = true)
+        _activeSession.value = s.copy(
+            phase = SessionPhase.WORK,
+            setElapsedSeconds = 0,
+            remainingSeconds = 0,
+            phaseTotalSeconds = 1,
+            isRunning = true
+        )
+        restartTimerLoop()
+    }
+
+    fun addRestSeconds(deltaSeconds: Int = 10) {
+        val s = _activeSession.value ?: return
+        if (!s.isRestPhase) return
+        val nextRem = (s.remainingSeconds + deltaSeconds).coerceIn(5, 600)
+        _activeSession.value = s.copy(
+            remainingSeconds = nextRem,
+            phaseTotalSeconds = maxOf(s.phaseTotalSeconds, nextRem)
+        )
+    }
+
+    fun onTapSessionSet(setIndex: Int) {
+        val s = _activeSession.value ?: return
+        val current = s.items.getOrNull(s.currentIndex) ?: return
+        if (setIndex !in 0 until current.sets) return
+
+        // Tapping the active incomplete set during WORK completes it immediately
+        if (s.phase == SessionPhase.WORK && setIndex == s.currentSetIndex && !current.completedSets[setIndex]) {
+            completeCurrentSet()
+            return
+        }
+
+        // Tapping a completed set unchecks it and focuses it so the user can redo it
+        if (current.completedSets[setIndex]) {
+            val updatedSets = current.completedSets.mapIndexed { idx, done ->
+                if (idx == setIndex) false else done
+            }
+            val updatedItems = s.items.mapIndexed { idx, ex ->
+                if (idx == s.currentIndex) ex.copy(completedSets = updatedSets) else ex
+            }
+            _activeSession.value = s.copy(
+                items = updatedItems,
+                currentSetIndex = setIndex,
+                phase = SessionPhase.WORK,
+                setElapsedSeconds = 0,
+                remainingSeconds = 0,
+                phaseTotalSeconds = 1,
+                isRunning = true
+            )
+            restartTimerLoop()
+            return
+        }
+
+        // Otherwise jump to that set in WORK mode
+        _activeSession.value = s.copy(
+            currentSetIndex = setIndex,
+            phase = SessionPhase.WORK,
+            setElapsedSeconds = 0,
+            remainingSeconds = 0,
+            phaseTotalSeconds = 1,
+            isRunning = true
+        )
+        restartTimerLoop()
     }
 
     fun selectSessionExercise(index: Int) {
         val s = _activeSession.value ?: return
         val target = s.items.getOrNull(index) ?: return
+        val firstOpenSet = target.completedSets.indexOfFirst { !it }.let { if (it >= 0) it else 0 }
         _activeSession.value = s.copy(
             currentIndex = index,
-            isRestPhase = false,
-            remainingSeconds = target.workSeconds,
-            phaseTotalSeconds = target.workSeconds
+            currentSetIndex = firstOpenSet,
+            phase = SessionPhase.WORK,
+            setElapsedSeconds = 0,
+            remainingSeconds = 0,
+            phaseTotalSeconds = 1,
+            isRunning = true
         )
-    }
-
-    fun toggleSessionExerciseCompleted(index: Int) {
-        val s = _activeSession.value ?: return
-        if (index !in s.items.indices) return
-        val updated = s.items.mapIndexed { idx, ex ->
-            if (idx == index) ex.copy(completed = !ex.completed) else ex
-        }
-        _activeSession.value = s.copy(items = updated)
-        if (updated[index].completed) {
-            playBeep(short = true)
-        }
+        restartTimerLoop()
     }
 
     fun stepPreviousExercise() {
@@ -363,13 +576,16 @@ class FitnessViewModel(
     fun finishAndSaveSession() {
         val s = _activeSession.value ?: return
         timerJob?.cancel()
-        val completedCount = s.items.count { it.completed }.coerceAtLeast(1)
-        val totalMinutes = if (s.elapsedSeconds >= 30) {
-            ceil(s.elapsedSeconds / 60.0).toInt()
+        val completedExercises = s.items.count { it.completed }
+        val completedSets = s.completedSetsTotal
+        val totalSets = s.totalSetsCount.coerceAtLeast(1)
+        val completedCount = completedExercises.coerceAtLeast(if (completedSets > 0) 1 else 1)
+        val totalMinutes = if (s.totalElapsedSeconds >= 30) {
+            ceil(s.totalElapsedSeconds / 60.0).toInt()
         } else {
-            ceil(s.items.sumOf { it.workSeconds } / 60.0).toInt()
+            ceil(s.items.sumOf { it.sets * it.workSeconds } / 60.0).toInt()
         }.coerceIn(1, 240)
-        val completionRatio = (completedCount.toFloat() / s.items.size.coerceAtLeast(1)).coerceIn(0.2f, 1f)
+        val completionRatio = (completedSets.toFloat() / totalSets.toFloat()).coerceIn(0.2f, 1f)
         val cals = (s.totalCaloriesEstimate * completionRatio).toInt().coerceIn(5, 3000)
 
         viewModelScope.launch {
@@ -398,53 +614,33 @@ class FitnessViewModel(
             while (true) {
                 delay(1000L)
                 val s = _activeSession.value ?: break
-                if (!s.isRunning) break
+                if (!s.isRunning || s.phase == SessionPhase.COMPLETED) break
 
-                if (s.remainingSeconds > 1) {
-                    _activeSession.value = s.copy(
-                        remainingSeconds = s.remainingSeconds - 1,
-                        elapsedSeconds = s.elapsedSeconds + 1
-                    )
-                } else {
-                    playBeep(short = true)
-                    val current = s.items.getOrNull(s.currentIndex)
-                    if (!s.isRestPhase && current != null && current.restSeconds > 0 && s.currentIndex < s.items.lastIndex) {
-                        val marked = s.items.mapIndexed { idx, ex ->
-                            if (idx == s.currentIndex) ex.copy(completed = true) else ex
-                        }
+                when (s.phase) {
+                    SessionPhase.WORK -> {
                         _activeSession.value = s.copy(
-                            items = marked,
-                            isRestPhase = true,
-                            remainingSeconds = current.restSeconds,
-                            phaseTotalSeconds = current.restSeconds,
-                            elapsedSeconds = s.elapsedSeconds + 1
+                            setElapsedSeconds = s.setElapsedSeconds + 1,
+                            totalElapsedSeconds = s.totalElapsedSeconds + 1
                         )
-                    } else if (s.currentIndex < s.items.lastIndex) {
-                        val marked = s.items.mapIndexed { idx, ex ->
-                            if (idx == s.currentIndex && !s.isRestPhase) ex.copy(completed = true) else ex
-                        }
-                        val nextIdx = s.currentIndex + 1
-                        val nextSec = marked[nextIdx].workSeconds
-                        _activeSession.value = s.copy(
-                            items = marked,
-                            currentIndex = nextIdx,
-                            isRestPhase = false,
-                            remainingSeconds = nextSec,
-                            phaseTotalSeconds = nextSec,
-                            elapsedSeconds = s.elapsedSeconds + 1
-                        )
-                    } else {
-                        val marked = s.items.mapIndexed { idx, ex ->
-                            if (idx == s.currentIndex) ex.copy(completed = true) else ex
-                        }
-                        _activeSession.value = s.copy(
-                            items = marked,
-                            remainingSeconds = 0,
-                            isRunning = false,
-                            elapsedSeconds = s.elapsedSeconds + 1
-                        )
-                        break
                     }
+                    SessionPhase.SET_REST, SessionPhase.WORKOUT_REST -> {
+                        if (s.remainingSeconds > 1) {
+                            _activeSession.value = s.copy(
+                                remainingSeconds = s.remainingSeconds - 1,
+                                totalElapsedSeconds = s.totalElapsedSeconds + 1
+                            )
+                        } else {
+                            playBeep(short = true)
+                            _activeSession.value = s.copy(
+                                phase = SessionPhase.WORK,
+                                setElapsedSeconds = 0,
+                                remainingSeconds = 0,
+                                phaseTotalSeconds = 1,
+                                totalElapsedSeconds = s.totalElapsedSeconds + 1
+                            )
+                        }
+                    }
+                    SessionPhase.COMPLETED -> break
                 }
             }
         }

@@ -47,8 +47,10 @@ class FitnessRepository(
         val duration = item.durationMinutes.coerceIn(1, 180)
         val calories = item.calories.coerceIn(1, 3000)
         val safeSets = item.sets.coerceIn(1, 20)
+        val safeTotalReps = item.totalReps.coerceIn(1, 2000)
         val safeWork = item.workSeconds.coerceIn(10, 300)
         val safeRest = item.restSeconds.coerceIn(5, 180)
+        val safeBetweenRest = item.betweenWorkoutRestSeconds.coerceIn(10, 300)
         val safeMuscles = item.muscleGroups
             .map { it.trim().replace(",", " ").take(30) }
             .filter { it.isNotBlank() }
@@ -59,8 +61,10 @@ class FitnessRepository(
                 title = safeTitle,
                 exercises = safeExercises,
                 sets = safeSets,
+                totalReps = safeTotalReps,
                 workSeconds = safeWork,
                 restSeconds = safeRest,
+                betweenWorkoutRestSeconds = safeBetweenRest,
                 muscleGroups = safeMuscles,
                 durationMinutes = duration,
                 calories = calories,
@@ -102,6 +106,7 @@ class FitnessRepository(
     fun updateDailyGoal(minutes: Int) = settingsStore.updateDailyGoal(minutes)
     fun updateDefaultWorkSeconds(seconds: Int) = settingsStore.updateDefaultWorkSeconds(seconds)
     fun updateDefaultRestSeconds(seconds: Int) = settingsStore.updateDefaultRestSeconds(seconds)
+    fun updateDefaultBetweenWorkoutRestSeconds(seconds: Int) = settingsStore.updateDefaultBetweenWorkoutRestSeconds(seconds)
     fun setSoundEnabled(enabled: Boolean) = settingsStore.setSoundEnabled(enabled)
     fun updateReminder(config: ReminderConfig) = settingsStore.updateReminder(config)
     fun updateApkDownloadUrl(url: String) = settingsStore.updateApkDownloadUrl(url)

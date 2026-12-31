@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p1.6";
+  const APP_VERSION = "p1.7";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -12,6 +12,36 @@
     { key: "STRETCH", label: "Giãn cơ", accent: "emerald" }
   ];
 
+  function distributeRepsPerSet(totalReps, sets) {
+    const safeSets = Math.max(1, Math.min(20, Math.round(Number(sets) || 3)));
+    const safeTotal = Math.max(1, Math.min(2000, Math.round(Number(totalReps) || 36)));
+    const base = Math.floor(safeTotal / safeSets);
+    const rem = safeTotal % safeSets;
+    return Array.from({ length: safeSets }, (_, i) => base + (i < rem ? 1 : 0));
+  }
+
+  function formatRepsDistribution(totalReps, sets) {
+    const parts = distributeRepsPerSet(totalReps, sets);
+    const first = parts[0] || 0;
+    return parts.every((v) => v === first) ? `${parts.length} × ${first}` : parts.join(" · ");
+  }
+
+  function normalizeWorkout(w) {
+    const sets = Math.max(1, Math.min(20, Number(w.sets) || 3));
+    const totalReps = Math.max(1, Math.min(2000, Number(w.totalReps) || ((Number(w.reps) || 12) * sets)));
+    const restSeconds = Math.max(5, Math.min(180, Number(w.restSeconds) || 15));
+    const betweenWorkoutRestSeconds = Math.max(10, Math.min(300, Number(w.betweenWorkoutRestSeconds) || 60));
+    return {
+      ...w,
+      sets,
+      totalReps,
+      restSeconds,
+      betweenWorkoutRestSeconds,
+      exercises: Array.isArray(w.exercises) ? [...w.exercises] : [w.title || "Bài tập"],
+      muscleGroups: Array.isArray(w.muscleGroups) ? [...w.muscleGroups] : []
+    };
+  }
+
   const SEED_WORKOUTS = [
     {
       id: "seed_morning",
@@ -20,8 +50,10 @@
       durationMinutes: 7,
       calories: 55,
       sets: 2,
+      totalReps: 24,
       workSeconds: 40,
       restSeconds: 15,
+      betweenWorkoutRestSeconds: 45,
       muscleGroups: ["Vai", "Chân", "Bụng"],
       exercises: ["Xoay vai", "Jumping Jacks", "Squat", "Chống đẩy", "Plank", "Giãn lưng"],
       imageData: null,
@@ -36,8 +68,10 @@
       durationMinutes: 12,
       calories: 145,
       sets: 3,
+      totalReps: 45,
       workSeconds: 45,
       restSeconds: 15,
+      betweenWorkoutRestSeconds: 60,
       muscleGroups: ["Chân", "Bụng", "Vai"],
       exercises: ["Nâng cao đùi", "Jump Squat", "Mountain Climbers", "Burpees", "Jumping Jacks", "Plank chạm vai"],
       imageData: null,
@@ -52,8 +86,10 @@
       durationMinutes: 10,
       calories: 90,
       sets: 3,
+      totalReps: 45,
       workSeconds: 45,
       restSeconds: 15,
+      betweenWorkoutRestSeconds: 60,
       muscleGroups: ["Bụng"],
       exercises: ["Crunch", "Bicycle Crunch", "Leg Raise", "Russian Twist", "Side Plank", "Dead Bug"],
       imageData: null,
@@ -68,8 +104,10 @@
       durationMinutes: 15,
       calories: 135,
       sets: 3,
+      totalReps: 36,
       workSeconds: 45,
-      restSeconds: 15,
+      restSeconds: 20,
+      betweenWorkoutRestSeconds: 60,
       muscleGroups: ["Ngực", "Chân", "Lưng", "Mông"],
       exercises: ["Push-up", "Lunge", "Glute Bridge", "Diamond Push-up", "Sumo Squat", "Superman", "Forearm Plank"],
       imageData: null,
@@ -84,8 +122,10 @@
       durationMinutes: 14,
       calories: 160,
       sets: 3,
+      totalReps: 45,
       workSeconds: 45,
       restSeconds: 15,
+      betweenWorkoutRestSeconds: 60,
       muscleGroups: ["Chân", "Tay"],
       exercises: ["Đi bộ nhanh", "Butt Kicks", "Side Steps", "Shadow Boxing", "Jump Rope", "Thả lỏng"],
       imageData: null,
@@ -100,8 +140,10 @@
       durationMinutes: 10,
       calories: 85,
       sets: 3,
+      totalReps: 36,
       workSeconds: 40,
       restSeconds: 20,
+      betweenWorkoutRestSeconds: 60,
       muscleGroups: ["Ngực", "Vai", "Tay"],
       exercises: ["Arm Circles", "Wide Push-up", "Tricep Dips", "Shoulder Tap", "Pike Push-up"],
       imageData: null,
@@ -116,8 +158,10 @@
       durationMinutes: 12,
       calories: 110,
       sets: 4,
+      totalReps: 48,
       workSeconds: 45,
-      restSeconds: 15,
+      restSeconds: 20,
+      betweenWorkoutRestSeconds: 60,
       muscleGroups: ["Chân", "Mông"],
       exercises: ["Bodyweight Squat", "Reverse Lunge", "Glute Bridge", "Calf Raise", "Wall Sit"],
       imageData: null,
@@ -132,8 +176,10 @@
       durationMinutes: 8,
       calories: 35,
       sets: 2,
+      totalReps: 20,
       workSeconds: 50,
       restSeconds: 10,
+      betweenWorkoutRestSeconds: 30,
       muscleGroups: ["Lưng", "Vai", "Chân"],
       exercises: ["Giãn cổ vai", "Cat - Cow", "Child's Pose", "Giãn gân kheo", "Vặn mình"],
       imageData: null,
@@ -150,12 +196,13 @@
         dailyGoalMinutes: 20,
         defaultWorkSeconds: 45,
         defaultRestSeconds: 15,
+        defaultBetweenWorkoutRestSeconds: 60,
         soundEnabled: true,
         apkDownloadUrl: "",
         customMuscleGroups: [],
         reminder: { enabled: false, hour: 7, minute: 0, days: [1, 2, 3, 4, 5, 6, 7] }
       },
-      workouts: SEED_WORKOUTS.map((w) => ({ ...w, exercises: [...w.exercises], muscleGroups: [...w.muscleGroups] })),
+      workouts: SEED_WORKOUTS.map(normalizeWorkout),
       logs: []
     };
   }
@@ -173,7 +220,9 @@
           reminder: { ...base.settings.reminder, ...((parsed.settings && parsed.settings.reminder) || {}) },
           customMuscleGroups: Array.isArray(parsed.settings?.customMuscleGroups) ? parsed.settings.customMuscleGroups : []
         },
-        workouts: Array.isArray(parsed.workouts) && parsed.workouts.length ? parsed.workouts : base.workouts,
+        workouts: Array.isArray(parsed.workouts) && parsed.workouts.length
+          ? parsed.workouts.map(normalizeWorkout)
+          : base.workouts,
         logs: Array.isArray(parsed.logs) ? parsed.logs : []
       };
     } catch {
@@ -456,7 +505,12 @@
 
   function openWorkoutSummary(workout) {
     openSheet((body) => {
-      const meta = catMeta(workout.category);
+      const setsCount = workout.sets || 3;
+      const totalRepsVal = workout.totalReps || ((workout.reps || 12) * setsCount);
+      const workoutRestVal = workout.betweenWorkoutRestSeconds || state.settings.defaultBetweenWorkoutRestSeconds || 60;
+      const perSet = distributeRepsPerSet(totalRepsVal, setsCount);
+      const distLabel = formatRepsDistribution(totalRepsVal, setsCount);
+
       const pinBtn = el("button", {
         class: "icon-btn",
         "aria-label": "Hôm nay",
@@ -476,7 +530,7 @@
           thumbNode(workout, 60),
           el("div", { style: "min-width:0" }, [
             el("h3", { style: "margin:0;font-size:19px", text: workout.title }),
-            el("div", { style: "font-size:12px;color:var(--orange);font-weight:700;margin-top:3px", text: meta.label })
+            el("div", { class: "mono", style: "font-size:12px;color:var(--orange);font-weight:700;margin-top:3px", text: `${workout.durationMinutes}p · ${distLabel}` })
           ])
         ]),
         pinBtn
@@ -488,13 +542,16 @@
         )));
       }
 
-      const repsVal = workout.reps || 12;
       body.appendChild(el("div", { class: "stat-grid-4" }, [
-        el("div", { class: "stat-box" }, [el("span", { text: "Số hiệp" }), el("strong", { class: "mono", text: String(workout.sets || 3) })]),
-        el("div", { class: "stat-box" }, [el("span", { text: "Số lượng" }), el("strong", { class: "mono", text: String(repsVal) })]),
-        el("div", { class: "stat-box" }, [el("span", { text: "Nghỉ" }), el("strong", { class: "mono", text: `${workout.restSeconds}s` })]),
-        el("div", { class: "stat-box" }, [el("span", { text: `${workout.calories} kcal` }), el("strong", { class: "mono", text: `${workout.durationMinutes}p` })])
+        el("div", { class: "stat-box" }, [el("span", { text: "Số hiệp" }), el("strong", { class: "mono", text: String(setsCount) })]),
+        el("div", { class: "stat-box" }, [el("span", { text: "Tổng SL" }), el("strong", { class: "mono", text: String(totalRepsVal) })]),
+        el("div", { class: "stat-box" }, [el("span", { text: "Nghỉ hiệp" }), el("strong", { class: "mono", text: `${workout.restSeconds}s` })]),
+        el("div", { class: "stat-box" }, [el("span", { text: "Nghỉ bài" }), el("strong", { class: "mono", text: `${workoutRestVal}s` })])
       ]));
+
+      body.appendChild(el("div", { class: "chip-wrap" }, perSet.map((cnt, idx) =>
+        el("span", { class: "per-set-pill mono", text: `H${idx + 1}: ${cnt}` })
+      )));
 
       const exCard = el("div", { class: "card", style: "display:flex;flex-direction:column;gap:8px;padding:12px" });
       workout.exercises.forEach((ex, i) => {
@@ -504,7 +561,7 @@
           el("span", {
             class: "mono",
             style: "font-size:12px;font-weight:800;color:var(--orange)",
-            text: `${workout.sets || 3} × ${repsVal}`
+            text: distLabel
           })
         ]));
       });
@@ -530,9 +587,12 @@
     let title = existing ? existing.title : "";
     const category = existing ? existing.category : "FULL_BODY";
     let sets = existing ? (existing.sets || 3) : 3;
-    let reps = existing ? (existing.reps || 12) : 12;
+    let totalReps = existing ? (existing.totalReps || ((existing.reps || 12) * sets)) : 36;
     const workSec = existing ? existing.workSeconds : state.settings.defaultWorkSeconds;
     let restSec = existing ? existing.restSeconds : state.settings.defaultRestSeconds;
+    let betweenRestSec = existing
+      ? (existing.betweenWorkoutRestSeconds || state.settings.defaultBetweenWorkoutRestSeconds || 60)
+      : (state.settings.defaultBetweenWorkoutRestSeconds || 60);
     let muscles = existing ? [...(existing.muscleGroups || [])] : [];
     let exercisesText = existing ? existing.exercises.join(", ") : "Squat, Push-up, Plank";
     let imageData = existing ? existing.imageData : null;
@@ -590,10 +650,62 @@
         });
       })));
 
+      const previewWrap = el("div", { class: "per-set-preview" });
+      const updatePreview = () => {
+        previewWrap.innerHTML = "";
+        const dist = distributeRepsPerSet(totalReps, sets);
+        previewWrap.appendChild(el("div", { class: "per-set-preview-lbl", text: `Mỗi hiệp (${dist.length} hiệp)` }));
+        previewWrap.appendChild(el("div", { class: "chip-wrap" }, dist.map((cnt, idx) =>
+          el("span", { class: "per-set-pill mono", text: `H${idx + 1}: ${cnt}` })
+        )));
+      };
+      updatePreview();
+
+      const totalRepsInput = el("input", {
+        type: "number",
+        inputmode: "numeric",
+        min: 1,
+        max: 2000,
+        class: "total-reps-input",
+        value: String(totalReps),
+        onInput: (e) => {
+          const val = parseInt(e.target.value, 10);
+          totalReps = Number.isNaN(val) ? 1 : Math.max(1, Math.min(2000, val));
+          updatePreview();
+        }
+      });
+
+      const totalRepsRow = el("div", { class: "stepper-row" }, [
+        el("span", { style: "font-weight:700;font-size:14px", text: "Tổng số lượng" }),
+        el("div", { class: "stepper-ctrl" }, [
+          el("button", {
+            class: "stepper-btn",
+            onClick: () => {
+              totalReps = Math.max(1, totalReps - 5);
+              totalRepsInput.value = String(totalReps);
+              updatePreview();
+            },
+            text: "−"
+          }),
+          totalRepsInput,
+          el("button", {
+            class: "stepper-btn plus",
+            onClick: () => {
+              totalReps = Math.min(2000, totalReps + 5);
+              totalRepsInput.value = String(totalReps);
+              updatePreview();
+            },
+            text: "+"
+          })
+        ])
+      ]);
+
       const stepBox = el("div", { class: "card", style: "padding:10px 14px" }, [
         stepperRow("Số hiệp", String(sets), () => { sets = Math.max(1, sets - 1); renderForm(body); }, () => { sets = Math.min(20, sets + 1); renderForm(body); }),
-        stepperRow("Số lượng", String(reps), () => { reps = Math.max(1, reps - 1); renderForm(body); }, () => { reps = Math.min(200, reps + 1); renderForm(body); }),
-        stepperRow("Nghỉ", `${restSec}s`, () => { restSec = Math.max(5, restSec - 5); renderForm(body); }, () => { restSec = Math.min(180, restSec + 5); renderForm(body); })
+        totalRepsRow,
+        previewWrap,
+        stepperRow("Nghỉ giữa hiệp", `${restSec}s`, () => { restSec = Math.max(5, restSec - 5); renderForm(body); }, () => { restSec = Math.min(180, restSec + 5); renderForm(body); }),
+        stepperRow("Nghỉ giữa bài", `${betweenRestSec}s`, () => { betweenRestSec = Math.max(10, betweenRestSec - 5); renderForm(body); }, () => { betweenRestSec = Math.min(300, betweenRestSec + 5); renderForm(body); })
       ]);
       body.appendChild(stepBox);
 
@@ -613,7 +725,10 @@
           if (!cleanTitle) { showToast("Nhập tên bài"); return; }
           const parsedEx = exercisesText.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
           const safeEx = parsedEx.length ? parsedEx : [cleanTitle];
-          const computedDuration = Math.max(1, Math.min(180, Math.ceil((safeEx.length * sets * (workSec + restSec)) / 60)));
+          const safeTotalReps = Math.max(1, Math.min(2000, Number(totalReps) || 36));
+          const totalSec = safeEx.length * (sets * workSec + Math.max(0, sets - 1) * restSec) +
+            Math.max(0, safeEx.length - 1) * betweenRestSec;
+          const computedDuration = Math.max(1, Math.min(180, Math.ceil(totalSec / 60)));
           if (existing) {
             Object.assign(existing, {
               title: cleanTitle,
@@ -621,9 +736,10 @@
               durationMinutes: computedDuration,
               calories: computedDuration * 8,
               sets,
-              reps,
+              totalReps: safeTotalReps,
               workSeconds: workSec,
               restSeconds: restSec,
+              betweenWorkoutRestSeconds: betweenRestSec,
               muscleGroups: muscles,
               exercises: safeEx,
               imageData,
@@ -639,9 +755,10 @@
               durationMinutes: computedDuration,
               calories: computedDuration * 8,
               sets,
-              reps,
+              totalReps: safeTotalReps,
               workSeconds: workSec,
               restSeconds: restSec,
+              betweenWorkoutRestSeconds: betweenRestSec,
               muscleGroups: muscles,
               exercises: safeEx,
               imageData,
@@ -674,18 +791,25 @@
     ]);
   }
 
-  // Landscape Workout Session
+  // Landscape 3-Zone Workout Session (Left 50%: Sets 25% + Workouts 25% | Right 50%: Clock)
   function startWorkout(wk) {
-    const items = (wk.exercises.length ? wk.exercises : [wk.title]).map((ex, i, arr) => ({
+    const safeSets = Math.max(1, Math.min(20, wk.sets || 3));
+    const safeTotal = Math.max(1, Math.min(2000, wk.totalReps || ((wk.reps || 12) * safeSets)));
+    const targets = distributeRepsPerSet(safeTotal, safeSets);
+    const setRest = wk.restSeconds || state.settings.defaultRestSeconds || 15;
+    const workoutRest = wk.betweenWorkoutRestSeconds || state.settings.defaultBetweenWorkoutRestSeconds || 60;
+    const items = (wk.exercises.length ? wk.exercises : [wk.title]).map((ex, i) => ({
       id: `${wk.id}_${i}`,
       title: ex,
       category: wk.category,
-      sets: wk.sets || 3,
-      reps: wk.reps || 12,
+      sets: safeSets,
+      totalReps: safeTotal,
+      setTargets: [...targets],
+      completedSets: Array(safeSets).fill(false),
       workSeconds: wk.workSeconds || state.settings.defaultWorkSeconds,
-      restSeconds: i === arr.length - 1 ? 0 : (wk.restSeconds || state.settings.defaultRestSeconds),
-      imageData: wk.imageData,
-      completed: false
+      setRestSeconds: setRest,
+      betweenWorkoutRestSeconds: workoutRest,
+      imageData: wk.imageData
     }));
     beginSession(wk.title, wk.category, wk.calories || wk.durationMinutes * 8, items);
   }
@@ -700,17 +824,23 @@
       startWorkout(list[0]);
       return;
     }
-    const items = list.map((wk, i) => ({
-      id: `today_${wk.id}_${i}`,
-      title: wk.title,
-      category: wk.category,
-      sets: wk.sets || 3,
-      reps: wk.reps || 12,
-      workSeconds: Math.max(30, wk.durationMinutes * 60),
-      restSeconds: i === list.length - 1 ? 0 : state.settings.defaultRestSeconds,
-      imageData: wk.imageData,
-      completed: false
-    }));
+    const items = list.map((wk, i) => {
+      const safeSets = Math.max(1, Math.min(20, wk.sets || 3));
+      const safeTotal = Math.max(1, Math.min(2000, wk.totalReps || ((wk.reps || 12) * safeSets)));
+      return {
+        id: `today_${wk.id}_${i}`,
+        title: wk.title,
+        category: wk.category,
+        sets: safeSets,
+        totalReps: safeTotal,
+        setTargets: distributeRepsPerSet(safeTotal, safeSets),
+        completedSets: Array(safeSets).fill(false),
+        workSeconds: wk.workSeconds || state.settings.defaultWorkSeconds,
+        setRestSeconds: wk.restSeconds || state.settings.defaultRestSeconds || 15,
+        betweenWorkoutRestSeconds: wk.betweenWorkoutRestSeconds || state.settings.defaultBetweenWorkoutRestSeconds || 60,
+        imageData: wk.imageData
+      };
+    });
     beginSession("Hôm nay", list[0].category, list.reduce((a, b) => a + b.calories, 0), items);
   }
 
@@ -721,10 +851,12 @@
       caloriesEstimate,
       items,
       index: 0,
-      isRest: false,
-      remaining: items[0].workSeconds,
-      totalPhase: items[0].workSeconds,
-      elapsed: 0,
+      setIndex: 0,
+      phase: "WORK",
+      setElapsed: 0,
+      remaining: 0,
+      totalPhase: 1,
+      totalElapsed: 0,
       running: true
     };
     sessionOverlay.classList.remove("hidden");
@@ -732,52 +864,174 @@
     startTimer();
   }
 
+  function isExDone(ex) {
+    return ex.completedSets.length > 0 && ex.completedSets.every(Boolean);
+  }
+
   function startTimer() {
     clearInterval(timerId);
     timerId = setInterval(() => {
-      if (!session || !session.running) return;
-      if (session.remaining > 1) {
-        session.remaining--;
-        session.elapsed++;
-      } else {
-        playBeep(true);
-        const cur = session.items[session.index];
-        if (!session.isRest && cur.restSeconds > 0 && session.index < session.items.length - 1) {
-          cur.completed = true;
-          session.isRest = true;
-          session.remaining = cur.restSeconds;
-          session.totalPhase = cur.restSeconds;
-        } else if (session.index < session.items.length - 1) {
-          if (!session.isRest) cur.completed = true;
-          session.index++;
-          session.isRest = false;
-          session.remaining = session.items[session.index].workSeconds;
-          session.totalPhase = session.remaining;
+      if (!session || !session.running || session.phase === "COMPLETED") return;
+      if (session.phase === "WORK") {
+        session.setElapsed++;
+        session.totalElapsed++;
+      } else if (session.phase === "SET_REST" || session.phase === "WORKOUT_REST") {
+        if (session.remaining > 1) {
+          session.remaining--;
+          session.totalElapsed++;
         } else {
-          cur.completed = true;
+          playBeep(true);
+          session.phase = "WORK";
+          session.setElapsed = 0;
           session.remaining = 0;
-          session.running = false;
-          clearInterval(timerId);
+          session.totalPhase = 1;
+          session.totalElapsed++;
         }
-        session.elapsed++;
       }
       renderSession();
     }, 1000);
   }
 
+  function completeCurrentSet() {
+    if (!session) return;
+    if (session.phase === "SET_REST" || session.phase === "WORKOUT_REST") {
+      skipSessionRest();
+      return;
+    }
+    if (session.phase === "COMPLETED") {
+      finishSession(true);
+      return;
+    }
+    const cur = session.items[session.index];
+    if (!cur) return;
+    const sIdx = Math.max(0, Math.min(cur.sets - 1, session.setIndex));
+    cur.completedSets[sIdx] = true;
+
+    let nextSet = -1;
+    for (let i = sIdx + 1; i < cur.sets; i++) {
+      if (!cur.completedSets[i]) { nextSet = i; break; }
+    }
+    if (nextSet === -1) nextSet = cur.completedSets.findIndex((d) => !d);
+
+    if (nextSet >= 0) {
+      playBeep(true);
+      session.setIndex = nextSet;
+      if (cur.setRestSeconds > 0) {
+        session.phase = "SET_REST";
+        session.remaining = cur.setRestSeconds;
+        session.totalPhase = cur.setRestSeconds;
+      } else {
+        session.phase = "WORK";
+        session.remaining = 0;
+        session.totalPhase = 1;
+      }
+      session.setElapsed = 0;
+      session.running = true;
+      startTimer();
+      renderSession();
+      return;
+    }
+
+    let nextExIdx = -1;
+    for (let i = session.index + 1; i < session.items.length; i++) {
+      if (!isExDone(session.items[i])) { nextExIdx = i; break; }
+    }
+    if (nextExIdx === -1) nextExIdx = session.items.findIndex((ex) => !isExDone(ex));
+
+    if (nextExIdx >= 0) {
+      playBeep(true);
+      const nextEx = session.items[nextExIdx];
+      const nextExSet = Math.max(0, nextEx.completedSets.findIndex((d) => !d));
+      session.index = nextExIdx;
+      session.setIndex = nextExSet;
+      if (cur.betweenWorkoutRestSeconds > 0) {
+        session.phase = "WORKOUT_REST";
+        session.remaining = cur.betweenWorkoutRestSeconds;
+        session.totalPhase = cur.betweenWorkoutRestSeconds;
+      } else {
+        session.phase = "WORK";
+        session.remaining = 0;
+        session.totalPhase = 1;
+      }
+      session.setElapsed = 0;
+      session.running = true;
+      startTimer();
+      renderSession();
+      return;
+    }
+
+    clearInterval(timerId);
+    playBeep(false);
+    session.phase = "COMPLETED";
+    session.running = false;
+    session.remaining = 0;
+    renderSession();
+  }
+
+  function skipSessionRest() {
+    if (!session) return;
+    if (session.phase !== "SET_REST" && session.phase !== "WORKOUT_REST") return;
+    playBeep(true);
+    session.phase = "WORK";
+    session.setElapsed = 0;
+    session.remaining = 0;
+    session.totalPhase = 1;
+    session.running = true;
+    startTimer();
+    renderSession();
+  }
+
+  function onTapSessionSet(setIdx) {
+    if (!session) return;
+    const cur = session.items[session.index];
+    if (!cur || setIdx < 0 || setIdx >= cur.sets) return;
+    if (session.phase === "WORK" && setIdx === session.setIndex && !cur.completedSets[setIdx]) {
+      completeCurrentSet();
+      return;
+    }
+    if (cur.completedSets[setIdx]) {
+      cur.completedSets[setIdx] = false;
+    }
+    session.setIndex = setIdx;
+    session.phase = "WORK";
+    session.setElapsed = 0;
+    session.remaining = 0;
+    session.totalPhase = 1;
+    session.running = true;
+    startTimer();
+    renderSession();
+  }
+
+  function selectSessionExercise(exIdx) {
+    if (!session || !session.items[exIdx]) return;
+    const target = session.items[exIdx];
+    const firstOpen = target.completedSets.findIndex((d) => !d);
+    session.index = exIdx;
+    session.setIndex = firstOpen >= 0 ? firstOpen : 0;
+    session.phase = "WORK";
+    session.setElapsed = 0;
+    session.remaining = 0;
+    session.totalPhase = 1;
+    session.running = true;
+    startTimer();
+    renderSession();
+  }
+
   function finishSession(saveLog) {
     clearInterval(timerId);
     if (saveLog && session) {
-      const doneCount = Math.max(1, session.items.filter((i) => i.completed).length);
-      const mins = Math.max(1, Math.ceil((session.elapsed >= 30 ? session.elapsed : session.items.reduce((a, b) => a + b.workSeconds, 0)) / 60));
-      const cals = Math.max(5, Math.round(session.caloriesEstimate * Math.max(0.2, doneCount / session.items.length)));
+      const doneEx = session.items.filter(isExDone).length;
+      const doneSets = session.items.reduce((acc, ex) => acc + ex.completedSets.filter(Boolean).length, 0);
+      const totalSets = Math.max(1, session.items.reduce((acc, ex) => acc + ex.sets, 0));
+      const mins = Math.max(1, Math.ceil((session.totalElapsed >= 30 ? session.totalElapsed : session.items.reduce((a, b) => a + b.sets * b.workSeconds, 0)) / 60));
+      const cals = Math.max(5, Math.round(session.caloriesEstimate * Math.max(0.2, doneSets / totalSets)));
       state.logs.unshift({
         id: `log_${Date.now()}`,
         title: session.title,
         category: session.category,
         durationMinutes: mins,
         caloriesBurned: cals,
-        completedCount: doneCount,
+        completedCount: Math.max(1, doneEx),
         dateKey: dateKeyOf(new Date()),
         createdAt: Date.now()
       });
@@ -792,121 +1046,211 @@
 
   function renderSession() {
     if (!session) return;
-    sessionOverlay.classList.toggle("rest-phase", session.isRest);
+    const isSetRest = session.phase === "SET_REST";
+    const isWorkoutRest = session.phase === "WORKOUT_REST";
+    const isRest = isSetRest || isWorkoutRest;
+    const isCompleted = session.phase === "COMPLETED";
+
+    sessionOverlay.classList.toggle("phase-work", session.phase === "WORK");
+    sessionOverlay.classList.toggle("phase-set-rest", isSetRest);
+    sessionOverlay.classList.toggle("phase-workout-rest", isWorkoutRest);
+    sessionOverlay.classList.toggle("phase-completed", isCompleted);
+
     const cur = session.items[session.index];
-    const doneCount = session.items.filter((x) => x.completed).length;
-    const overallPct = session.items.length ? (doneCount / session.items.length) * 100 : 0;
-    const sweep = session.remaining / Math.max(1, session.totalPhase);
-    const mm = String(Math.floor(session.remaining / 60)).padStart(2, "0");
-    const ss = String(session.remaining % 60).padStart(2, "0");
-    const color = session.isRest ? "var(--emerald)" : "var(--orange)";
+    const safeSetIdx = cur ? Math.max(0, Math.min(cur.sets - 1, session.setIndex)) : 0;
+    const curTargetReps = cur ? (cur.setTargets[safeSetIdx] || 0) : 0;
+    const totalSetsAll = Math.max(1, session.items.reduce((a, b) => a + b.sets, 0));
+    const doneSetsAll = session.items.reduce((a, b) => a + b.completedSets.filter(Boolean).length, 0);
+    const doneWorkouts = session.items.filter(isExDone).length;
+    const overallPct = (doneSetsAll / totalSetsAll) * 100;
+
+    const color = isSetRest || isCompleted ? "var(--emerald)" : isWorkoutRest ? "var(--amber)" : "var(--orange)";
+    const badgeCls = isSetRest || isCompleted ? "emerald" : isWorkoutRest ? "amber" : "";
+    const sweep = isRest
+      ? session.remaining / Math.max(1, session.totalPhase)
+      : isCompleted
+        ? 1
+        : Math.max(0.15, Math.min(1, ((cur ? cur.completedSets.filter(Boolean).length : 0) + 0.35) / Math.max(1, cur?.sets || 1)));
+    const showSec = isRest ? session.remaining : isCompleted ? session.totalElapsed : session.setElapsed;
+    const mm = String(Math.floor(showSec / 60)).padStart(2, "0");
+    const ss = String(showSec % 60).padStart(2, "0");
 
     sessionOverlay.innerHTML = "";
     sessionOverlay.appendChild(el("div", { class: "session-bar" }, [
       el("div", { class: "session-bar-fill", style: `width:${overallPct}%` })
     ]));
 
+    // FAR-LEFT 1/4: SETS PANEL
+    const setsListEl = el("div", { class: "session-list" });
+    if (cur) {
+      cur.setTargets.forEach((repsVal, sIdx) => {
+        const isDone = Boolean(cur.completedSets[sIdx]);
+        const isActive = sIdx === safeSetIdx && !isCompleted;
+        setsListEl.appendChild(el("button", {
+          class: `set-row ${isActive ? "active" : ""} ${isDone ? "done" : ""}`,
+          onClick: () => onTapSessionSet(sIdx)
+        }, [
+          el("div", { style: "flex:1;min-width:0" }, [
+            el("div", {
+              style: `font-size:13px;font-weight:700;${isDone ? "text-decoration:line-through;color:var(--muted)" : "color:var(--text)"}`,
+              text: `Hiệp ${sIdx + 1}`
+            }),
+            isActive && isRest ? el("div", { style: `font-size:10px;font-weight:700;color:${color}`, text: "Sắp tập" }) : null
+          ]),
+          el("span", { class: "set-reps-badge mono", text: String(repsVal) }),
+          el("span", {
+            style: `color:${isDone ? "var(--emerald)" : isActive ? color : "var(--muted)"};display:inline-flex`,
+            title: isDone ? "Đã xong" : "Chưa xong"
+          }, [isDone ? ICONS.checkCircle(18) : ICONS.circle(18)])
+        ]));
+      });
+    }
+    const setsPanel = el("div", { class: "session-panel" }, [
+      el("div", { class: "session-panel-head" }, [
+        el("span", { text: "Các hiệp" }),
+        el("span", { class: `pill ${badgeCls} mono`, style: "padding:2px 8px;font-size:11px", text: cur ? `${cur.completedSets.filter(Boolean).length}/${cur.sets}` : "0/0" })
+      ]),
+      setsListEl,
+      cur ? el("div", { class: "session-panel-foot mono" }, [
+        el("span", { style: "color:var(--emerald)", text: `Hiệp ${cur.setRestSeconds}s` }),
+        el("span", { style: "color:var(--amber)", text: `Bài ${cur.betweenWorkoutRestSeconds}s` })
+      ]) : null
+    ]);
+
+    // MID-LEFT 1/4: WORKOUTS QUEUE PANEL
+    const workoutsListEl = el("div", { class: "session-list" });
+    session.items.forEach((ex, i) => {
+      const done = isExDone(ex);
+      const doneCountEx = ex.completedSets.filter(Boolean).length;
+      const isActive = i === session.index;
+      workoutsListEl.appendChild(el("button", {
+        class: `check-row ${isActive ? "active" : ""} ${done ? "done" : ""}`,
+        onClick: () => selectSessionExercise(i)
+      }, [
+        el("span", { class: "mono", style: `font-size:11px;font-weight:700;color:${isActive ? color : "var(--muted)"}`, text: String(i + 1).padStart(2, "0") }),
+        el("div", { class: "row-info" }, [
+          el("div", {
+            class: "row-title",
+            style: `font-size:13px;${done ? "text-decoration:line-through;color:var(--muted)" : "color:var(--text)"}`,
+            text: ex.title
+          }),
+          el("div", { class: "mono", style: `font-size:11px;color:${isActive ? color : "var(--muted)"}`, text: `${doneCountEx}/${ex.sets} · ${ex.totalReps}` })
+        ]),
+        done ? el("span", { style: "color:var(--emerald);display:inline-flex" }, [ICONS.checkCircle(16)]) : null
+      ]));
+    });
+    const workoutsPanel = el("div", { class: "session-panel" }, [
+      el("div", { class: "session-panel-head" }, [
+        el("span", { text: "Bài tập" }),
+        el("span", { class: `pill ${doneWorkouts === session.items.length ? "emerald" : ""} mono`, style: "padding:2px 8px;font-size:11px", text: `${doneWorkouts}/${session.items.length}` })
+      ]),
+      workoutsListEl
+    ]);
+
+    const leftSplit = el("div", { class: "session-left-split" }, [setsPanel, workoutsPanel]);
+
+    // RIGHT HALF (50%): PRECISION CLOCK & PHASE CONTROLS
+    const phaseLabel = isSetRest
+      ? "Nghỉ giữa hiệp"
+      : isWorkoutRest
+        ? "Nghỉ giữa bài"
+        : isCompleted
+          ? "Hoàn thành"
+          : `Tập · H${safeSetIdx + 1}/${cur?.sets || 1}`;
+    const clockSub = isSetRest
+      ? `Tiếp: H${safeSetIdx + 1} · ${curTargetReps}`
+      : isWorkoutRest
+        ? `Bài tiếp · H${safeSetIdx + 1} (${curTargetReps})`
+        : isCompleted
+          ? `${doneSetsAll}/${totalSetsAll} hiệp`
+          : `${curTargetReps} lần`;
+
     const clockWrap = el("div", { class: "clock-wrap" }, [
-      createProgressSvg(sweep, 92, 12, color),
+      createProgressSvg(sweep, 86, 11, color),
       el("div", { class: "clock-center" }, [
         el("div", { class: "clock-digits mono", text: `${mm}:${ss}` }),
+        el("div", { class: `clock-badge mono ${badgeCls}`, text: clockSub }),
         el("div", { class: "clock-ex", text: cur?.title || "" })
       ])
     ]);
 
-    const left = el("div", { class: "session-left" }, [
-      el("div", { class: "session-top" }, [
-        el("button", { class: "icon-btn soft", "aria-label": "Thoát", onClick: () => finishSession(false) }, [ICONS.close(19)]),
-        el("span", { class: `pill ${session.isRest ? "emerald" : ""}`, text: `${session.isRest ? "Nghỉ" : "Tập"} · ${session.index + 1}/${session.items.length}` }),
-        el("button", { class: "icon-btn", style: "background:var(--emerald);color:#fff", "aria-label": "Xong", onClick: () => finishSession(true) }, [ICONS.check(20)])
-      ]),
-      clockWrap,
-      el("div", { class: "transport" }, [
+    let controlsEl;
+    if (isCompleted) {
+      controlsEl = el("div", { class: "phase-action-row" }, [
+        el("button", { class: "btn-phase-main emerald", onClick: () => finishSession(true) }, [ICONS.check(20), "Lưu buổi tập"])
+      ]);
+    } else if (isRest) {
+      controlsEl = el("div", { class: "phase-action-row" }, [
+        el("button", {
+          class: "btn-outline mono",
+          style: "min-height:50px;padding:0 12px",
+          onClick: () => {
+            session.remaining = Math.min(600, session.remaining + 10);
+            session.totalPhase = Math.max(session.totalPhase, session.remaining);
+            renderSession();
+          },
+          text: "+10s"
+        }),
+        el("button", {
+          class: `btn-phase-main ${badgeCls}`,
+          onClick: skipSessionRest
+        }, [ICONS.next(18), "Bỏ qua nghỉ"]),
         el("button", {
           class: "icon-btn soft",
           style: "width:48px;height:48px",
-          "aria-label": "Trước",
-          onClick: () => {
-            session.index = Math.max(0, session.index - 1);
-            session.isRest = false;
-            session.remaining = session.items[session.index].workSeconds;
-            session.totalPhase = session.remaining;
-            renderSession();
-          }
-        }, [ICONS.prev(20)]),
-        el("button", {
-          class: "play-big",
           "aria-label": session.running ? "Tạm dừng" : "Chạy",
           onClick: () => {
             session.running = !session.running;
             if (session.running) startTimer(); else clearInterval(timerId);
             renderSession();
           }
-        }, [session.running ? ICONS.pause(24) : ICONS.play(26)]),
+        }, [session.running ? ICONS.pause(20) : ICONS.play(22)])
+      ]);
+    } else {
+      controlsEl = el("div", { class: "phase-action-row" }, [
         el("button", {
           class: "icon-btn soft",
-          style: "width:48px;height:48px",
-          "aria-label": "Tiếp",
-          onClick: () => {
-            if (session.index < session.items.length - 1) {
-              session.index++;
-              session.isRest = false;
-              session.remaining = session.items[session.index].workSeconds;
-              session.totalPhase = session.remaining;
-              renderSession();
-            } else {
-              finishSession(true);
-            }
-          }
-        }, [ICONS.next(20)])
-      ])
-    ]);
-
-    const listEl = el("div", { class: "session-list" });
-    session.items.forEach((ex, i) => {
-      const row = el("div", {
-        class: `check-row ${i === session.index ? "active" : ""} ${ex.completed ? "done" : ""}`,
-        onClick: () => {
-          session.index = i;
-          session.isRest = false;
-          session.remaining = ex.workSeconds;
-          session.totalPhase = ex.workSeconds;
-          renderSession();
-        }
-      }, [
-        thumbNode(ex, 38),
-        el("div", { class: "row-info" }, [
-          el("div", { class: "row-title", style: ex.completed ? "text-decoration:line-through;color:var(--muted)" : "", text: ex.title }),
-          el("div", {
-            class: "mono",
-            style: "font-size:11px;color:var(--muted)",
-            text: `${ex.sets} × ${ex.reps || 12}`
-          })
-        ]),
+          style: "width:44px;height:44px",
+          "aria-label": "Bài trước",
+          onClick: () => selectSessionExercise(Math.max(0, session.index - 1))
+        }, [ICONS.prev(18)]),
         el("button", {
-          class: `check-box ${ex.completed ? "checked" : ""}`,
-          style: "background:" + (ex.completed ? "var(--emerald)" : "transparent"),
-          "aria-label": "Hoàn thành",
-          onClick: (e) => {
-            e.stopPropagation();
-            ex.completed = !ex.completed;
-            if (ex.completed) playBeep(true);
+          class: "btn-phase-main",
+          onClick: completeCurrentSet
+        }, [ICONS.check(20), "Xong hiệp"]),
+        el("button", {
+          class: "icon-btn soft",
+          style: "width:44px;height:44px",
+          "aria-label": session.running ? "Tạm dừng" : "Chạy",
+          onClick: () => {
+            session.running = !session.running;
+            if (session.running) startTimer(); else clearInterval(timerId);
             renderSession();
           }
-        }, ex.completed ? ["✓"] : [])
+        }, [session.running ? ICONS.pause(19) : ICONS.play(21)]),
+        el("button", {
+          class: "icon-btn soft",
+          style: "width:44px;height:44px",
+          "aria-label": "Bài tiếp",
+          onClick: () => {
+            if (session.index < session.items.length - 1) selectSessionExercise(session.index + 1);
+            else finishSession(true);
+          }
+        }, [ICONS.next(18)])
       ]);
-      listEl.appendChild(row);
-    });
+    }
 
-    const right = el("div", { class: "session-right" }, [
-      el("div", { style: "display:flex;align-items:center;justify-content:space-between;padding:14px 16px" }, [
-        el("strong", { text: session.title }),
-        el("span", { class: "pill mono", text: `${doneCount}/${session.items.length}` })
+    const rightClockPane = el("div", { class: "session-clock-pane" }, [
+      el("div", { class: "session-top" }, [
+        el("button", { class: "icon-btn soft", "aria-label": "Thoát", onClick: () => finishSession(false) }, [ICONS.close(19)]),
+        el("span", { class: `pill ${badgeCls}`, text: phaseLabel }),
+        el("button", { class: "icon-btn", style: "background:var(--emerald);color:#fff", "aria-label": "Xong", onClick: () => finishSession(true) }, [ICONS.check(20)])
       ]),
-      listEl
+      clockWrap,
+      controlsEl
     ]);
 
-    sessionOverlay.appendChild(el("div", { class: "session-grid" }, [left, right]));
+    sessionOverlay.appendChild(el("div", { class: "session-grid" }, [leftSplit, rightClockPane]));
   }
 
   // Screens
@@ -1038,7 +1382,7 @@
             el("div", { class: "row-title", text: wk.title }),
             el("div", { class: "row-meta mono" }, [
               el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
-              el("span", { text: `${wk.sets || 3}×${wk.reps || 12} · ${wk.restSeconds}s` })
+              el("span", { text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s/${wk.betweenWorkoutRestSeconds || 60}s` })
             ])
           ]),
           el("button", {
@@ -1291,7 +1635,7 @@
             el("div", { class: "row-title", text: wk.title }),
             el("div", { class: "row-meta mono" }, [
               el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
-              el("span", { text: `${wk.sets || 3}×${wk.reps || 12} · ${wk.restSeconds}s` })
+              el("span", { text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s/${wk.betweenWorkoutRestSeconds || 60}s` })
             ])
           ]),
           ...actions
@@ -1366,14 +1710,14 @@
       ICONS.timer(19),
       "amber",
       "Nhịp tập & nghỉ",
-      `${s.defaultWorkSeconds}/${s.defaultRestSeconds}s`,
+      `${s.defaultRestSeconds}s / ${s.defaultBetweenWorkoutRestSeconds || 60}s`,
       () => openSheet((body) => {
         const paint = () => {
           body.innerHTML = "";
           body.appendChild(el("h3", { style: "margin:0;font-size:20px", text: "Nhịp tập & nghỉ" }));
           body.appendChild(el("div", { class: "card", style: "padding:10px 14px" }, [
-            stepperRow("Tập", `${s.defaultWorkSeconds}s`, () => { s.defaultWorkSeconds = Math.max(15, s.defaultWorkSeconds - 5); saveState(); paint(); }, () => { s.defaultWorkSeconds = Math.min(180, s.defaultWorkSeconds + 5); saveState(); paint(); }),
-            stepperRow("Nghỉ", `${s.defaultRestSeconds}s`, () => { s.defaultRestSeconds = Math.max(5, s.defaultRestSeconds - 5); saveState(); paint(); }, () => { s.defaultRestSeconds = Math.min(90, s.defaultRestSeconds + 5); saveState(); paint(); })
+            stepperRow("Nghỉ giữa hiệp", `${s.defaultRestSeconds}s`, () => { s.defaultRestSeconds = Math.max(5, s.defaultRestSeconds - 5); saveState(); paint(); render(); }, () => { s.defaultRestSeconds = Math.min(180, s.defaultRestSeconds + 5); saveState(); paint(); render(); }),
+            stepperRow("Nghỉ giữa bài", `${s.defaultBetweenWorkoutRestSeconds || 60}s`, () => { s.defaultBetweenWorkoutRestSeconds = Math.max(10, (s.defaultBetweenWorkoutRestSeconds || 60) - 5); saveState(); paint(); render(); }, () => { s.defaultBetweenWorkoutRestSeconds = Math.min(300, (s.defaultBetweenWorkoutRestSeconds || 60) + 5); saveState(); paint(); render(); })
           ]));
           body.appendChild(el("div", { class: "card", style: "display:flex;justify-content:space-between;align-items:center;padding:12px 14px" }, [
             el("span", { style: "font-weight:700", text: "Âm báo" }),

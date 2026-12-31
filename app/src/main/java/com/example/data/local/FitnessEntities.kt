@@ -5,6 +5,7 @@ import androidx.room.PrimaryKey
 import com.example.data.WorkoutCategory
 import com.example.data.WorkoutItem
 import com.example.data.WorkoutLog
+import com.example.data.distributeRepsPerSet
 
 @Entity(tableName = "workouts")
 data class WorkoutEntity(
@@ -17,8 +18,10 @@ data class WorkoutEntity(
     val exercisesSerialized: String,
     val sets: Int = 3,
     val reps: Int = 12,
+    val totalReps: Int = 36,
     val workSeconds: Int,
     val restSeconds: Int,
+    val betweenWorkoutRestSeconds: Int = 60,
     val muscleGroupsSerialized: String = "",
     val imagePath: String? = null,
     val builtIn: Boolean = false,
@@ -38,9 +41,10 @@ data class WorkoutEntity(
             .map { it.trim() }
             .filter { it.isNotBlank() },
         sets = sets.coerceIn(1, 20),
-        reps = reps.coerceIn(1, 200),
+        totalReps = totalReps.coerceIn(1, 2000),
         workSeconds = workSeconds,
-        restSeconds = restSeconds,
+        restSeconds = restSeconds.coerceIn(5, 180),
+        betweenWorkoutRestSeconds = betweenWorkoutRestSeconds.coerceIn(10, 300),
         muscleGroups = muscleGroupsSerialized
             .split(",")
             .map { it.trim() }
@@ -76,22 +80,29 @@ data class WorkoutLogEntity(
     )
 }
 
-fun WorkoutItem.toEntity(): WorkoutEntity = WorkoutEntity(
-    id = id,
-    code = code,
-    title = title,
-    category = category.name,
-    durationMinutes = durationMinutes,
-    calories = calories,
-    exercisesSerialized = exercises.joinToString("\n"),
-    sets = sets.coerceIn(1, 20),
-    reps = reps.coerceIn(1, 200),
-    workSeconds = workSeconds,
-    restSeconds = restSeconds,
-    muscleGroupsSerialized = muscleGroups.joinToString(","),
-    imagePath = imagePath,
-    builtIn = builtIn,
-    inPrivateLibrary = inPrivateLibrary,
-    inTodayPlan = inTodayPlan,
-    createdAtMillis = createdAtMillis
-)
+fun WorkoutItem.toEntity(): WorkoutEntity {
+    val safeSets = sets.coerceIn(1, 20)
+    val safeTotal = totalReps.coerceIn(1, 2000)
+    val firstSetReps = distributeRepsPerSet(safeTotal, safeSets).firstOrNull()?.coerceIn(1, 200) ?: 12
+    return WorkoutEntity(
+        id = id,
+        code = code,
+        title = title,
+        category = category.name,
+        durationMinutes = durationMinutes,
+        calories = calories,
+        exercisesSerialized = exercises.joinToString("\n"),
+        sets = safeSets,
+        reps = firstSetReps,
+        totalReps = safeTotal,
+        workSeconds = workSeconds,
+        restSeconds = restSeconds.coerceIn(5, 180),
+        betweenWorkoutRestSeconds = betweenWorkoutRestSeconds.coerceIn(10, 300),
+        muscleGroupsSerialized = muscleGroups.joinToString(","),
+        imagePath = imagePath,
+        builtIn = builtIn,
+        inPrivateLibrary = inPrivateLibrary,
+        inTodayPlan = inTodayPlan,
+        createdAtMillis = createdAtMillis
+    )
+}

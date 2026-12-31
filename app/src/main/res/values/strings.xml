@@ -17,6 +17,13 @@
     <string name="session_exit">Thoát</string>
     <string name="session_rest">Nghỉ</string>
     <string name="session_work">Tập</string>
+    <string name="session_sets_column">Các hiệp</string>
+    <string name="session_workouts_column">Bài tập</string>
+    <string name="session_complete_set">Xong hiệp</string>
+    <string name="session_skip_rest">Bỏ qua nghỉ</string>
+    <string name="session_rest_set">Nghỉ giữa hiệp</string>
+    <string name="session_rest_workout">Nghỉ giữa bài</string>
+    <string name="session_completed">Hoàn thành</string>
 
     <!-- Progress -->
     <string name="progress_title">Tiến độ</string>
@@ -30,7 +37,11 @@
     <string name="workouts_pick_photo">Ảnh</string>
     <string name="workouts_sets">Số hiệp</string>
     <string name="workouts_reps">Số lượng</string>
+    <string name="workouts_total_reps">Tổng số lượng</string>
+    <string name="workouts_per_set">Mỗi hiệp</string>
     <string name="workouts_rest">Nghỉ</string>
+    <string name="workouts_rest_set">Nghỉ giữa hiệp</string>
+    <string name="workouts_rest_workout">Nghỉ giữa bài</string>
     <string name="workouts_muscles">Nhóm cơ</string>
 
     <!-- Settings -->
@@ -40,6 +51,8 @@
     <string name="settings_tempo">Nhịp tập &amp; nghỉ</string>
     <string name="settings_work_sec">Tập</string>
     <string name="settings_rest_sec">Nghỉ</string>
+    <string name="settings_rest_set_sec">Nghỉ giữa hiệp</string>
+    <string name="settings_rest_workout_sec">Nghỉ giữa bài</string>
     <string name="settings_sound">Âm báo</string>
     <string name="settings_muscles">Nhóm cơ</string>
     <string name="settings_reminder">Nhắc nhở</string>

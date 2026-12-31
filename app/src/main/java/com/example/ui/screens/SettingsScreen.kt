@@ -122,6 +122,7 @@ fun SettingsScreen(
     onUpdateDailyGoal: (Int) -> Unit,
     onUpdateWorkSeconds: (Int) -> Unit,
     onUpdateRestSeconds: (Int) -> Unit,
+    onUpdateBetweenWorkoutRestSeconds: (Int) -> Unit,
     onSetSoundEnabled: (Boolean) -> Unit,
     onUpdateReminder: (ReminderConfig) -> Unit,
     onUpdateApkUrl: (String) -> Unit,
@@ -212,7 +213,7 @@ fun SettingsScreen(
             SettingsActionTile(
                 icon = Icons.Filled.Timer,
                 title = stringResource(R.string.settings_tempo),
-                valueText = "${settings.defaultWorkSeconds}/${settings.defaultRestSeconds}s",
+                valueText = "${settings.defaultRestSeconds}s / ${settings.defaultBetweenWorkoutRestSeconds}s",
                 tint = MaterialTheme.colorScheme.tertiary,
                 onClick = { activeSheet = SettingsSheetType.TEMPO },
                 tag = "settings_tile_tempo"
@@ -409,51 +410,50 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_tempo),
                             tint = MaterialTheme.colorScheme.tertiary
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                IconBadgeBox(icon = Icons.Filled.HourglassTop, tint = MaterialTheme.colorScheme.primary, size = 34.dp, iconSize = 18.dp)
-                                Text(stringResource(R.string.settings_work_sec), style = MaterialTheme.typography.titleSmall)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(30, 45, 60).forEach { sec ->
-                                    CompactSecondsPill(
-                                        value = "${sec}s",
-                                        selected = settings.defaultWorkSeconds == sec,
-                                        accent = MaterialTheme.colorScheme.primary,
-                                        onAccent = MaterialTheme.colorScheme.onPrimary,
-                                        onClick = { onUpdateWorkSeconds(sec) }
-                                    )
-                                }
-                            }
-                        }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 IconBadgeBox(icon = Icons.Filled.SelfImprovement, tint = MaterialTheme.colorScheme.secondary, size = 34.dp, iconSize = 18.dp)
-                                Text(stringResource(R.string.settings_rest_sec), style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "${stringResource(R.string.settings_rest_set_sec)} · ${settings.defaultRestSeconds}s",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(10, 15, 20, 30).forEach { sec ->
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(listOf(10, 15, 20, 30, 45, 60)) { sec ->
                                     CompactSecondsPill(
                                         value = "${sec}s",
                                         selected = settings.defaultRestSeconds == sec,
                                         accent = MaterialTheme.colorScheme.secondary,
                                         onAccent = MaterialTheme.colorScheme.onSecondary,
                                         onClick = { onUpdateRestSeconds(sec) }
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                IconBadgeBox(icon = Icons.Filled.HourglassTop, tint = MaterialTheme.colorScheme.tertiary, size = 34.dp, iconSize = 18.dp)
+                                Text(
+                                    text = "${stringResource(R.string.settings_rest_workout_sec)} · ${settings.defaultBetweenWorkoutRestSeconds}s",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(listOf(30, 45, 60, 90, 120)) { sec ->
+                                    CompactSecondsPill(
+                                        value = "${sec}s",
+                                        selected = settings.defaultBetweenWorkoutRestSeconds == sec,
+                                        accent = MaterialTheme.colorScheme.tertiary,
+                                        onAccent = MaterialTheme.colorScheme.onTertiary,
+                                        onClick = { onUpdateBetweenWorkoutRestSeconds(sec) }
                                     )
                                 }
                             }

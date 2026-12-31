@@ -168,11 +168,14 @@ private fun NhipTapRoot() {
         if (session != null) {
             LandscapeSessionScreen(
                 session = session,
+                onCompleteSet = viewModel::completeCurrentSet,
+                onSkipRest = viewModel::skipRest,
+                onAddRestSeconds = { viewModel.addRestSeconds(10) },
+                onTapSet = viewModel::onTapSessionSet,
+                onSelectExercise = viewModel::selectSessionExercise,
                 onTogglePlay = viewModel::toggleSessionPlayPause,
                 onPrev = viewModel::stepPreviousExercise,
                 onNext = viewModel::stepNextExercise,
-                onSelectExercise = viewModel::selectSessionExercise,
-                onToggleChecked = viewModel::toggleSessionExerciseCompleted,
                 onFinishSave = viewModel::finishAndSaveSession,
                 onDiscard = viewModel::discardSession
             )
@@ -260,7 +263,7 @@ private fun NhipTapRoot() {
                                             onStartWorkout = viewModel::startWorkoutPlan,
                                             onRemoveFromToday = viewModel::toggleTodayPlan,
                                             onTogglePrivate = viewModel::togglePrivateLibrary,
-                                            onSaveWorkout = { existing, title, cat, mins, ex, sets, reps, workS, restS, muscles, imgPath, addToday ->
+                                            onSaveWorkout = { existing, title, cat, mins, ex, sets, totalReps, workS, restS, betweenRestS, muscles, imgPath, addToday ->
                                                 viewModel.createOrUpdateWorkout(
                                                     existing = existing,
                                                     title = title,
@@ -268,9 +271,10 @@ private fun NhipTapRoot() {
                                                     durationMinutes = mins,
                                                     exercises = ex,
                                                     sets = sets,
-                                                    reps = reps,
+                                                    totalReps = totalReps,
                                                     workSeconds = workS,
                                                     restSeconds = restS,
+                                                    betweenWorkoutRestSeconds = betweenRestS,
                                                     muscleGroups = muscles,
                                                     imagePath = imgPath,
                                                     addToToday = addToday
@@ -290,7 +294,7 @@ private fun NhipTapRoot() {
                                             onToggleToday = viewModel::toggleTodayPlan,
                                             onStartWorkout = viewModel::startWorkoutPlan,
                                             onDeleteCustom = viewModel::deleteCustomWorkout,
-                                            onSaveWorkout = { existing, title, cat, mins, ex, sets, reps, workS, restS, muscles, imgPath, addToday ->
+                                            onSaveWorkout = { existing, title, cat, mins, ex, sets, totalReps, workS, restS, betweenRestS, muscles, imgPath, addToday ->
                                                 viewModel.createOrUpdateWorkout(
                                                     existing = existing,
                                                     title = title,
@@ -298,9 +302,10 @@ private fun NhipTapRoot() {
                                                     durationMinutes = mins,
                                                     exercises = ex,
                                                     sets = sets,
-                                                    reps = reps,
+                                                    totalReps = totalReps,
                                                     workSeconds = workS,
                                                     restSeconds = restS,
+                                                    betweenWorkoutRestSeconds = betweenRestS,
                                                     muscleGroups = muscles,
                                                     imagePath = imgPath,
                                                     addToToday = addToday
@@ -314,6 +319,7 @@ private fun NhipTapRoot() {
                                             onUpdateDailyGoal = viewModel::updateDailyGoal,
                                             onUpdateWorkSeconds = viewModel::updateDefaultWorkSeconds,
                                             onUpdateRestSeconds = viewModel::updateDefaultRestSeconds,
+                                            onUpdateBetweenWorkoutRestSeconds = viewModel::updateDefaultBetweenWorkoutRestSeconds,
                                             onSetSoundEnabled = viewModel::setSoundEnabled,
                                             onUpdateReminder = viewModel::updateReminder,
                                             onUpdateApkUrl = viewModel::updateApkDownloadUrl,

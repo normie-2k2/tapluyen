@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.WorkoutCategory
 import com.example.data.WorkoutItem
+import com.example.data.formatRepsDistribution
 import com.example.ui.DashboardState
 import com.example.ui.components.CompactMetricChip
 import com.example.ui.components.WorkoutEditorSheet
@@ -86,9 +87,10 @@ fun WorkoutsScreen(
         durationMinutes: Int,
         exercises: List<String>,
         sets: Int,
-        reps: Int,
+        totalReps: Int,
         workSeconds: Int,
         restSeconds: Int,
+        betweenWorkoutRestSeconds: Int,
         muscleGroups: List<String>,
         imagePath: String?,
         addToToday: Boolean
@@ -353,12 +355,13 @@ fun WorkoutsScreen(
             allMuscleGroups = dashboard.settings.allMuscleGroups,
             defaultWorkSeconds = dashboard.settings.defaultWorkSeconds,
             defaultRestSeconds = dashboard.settings.defaultRestSeconds,
+            defaultBetweenWorkoutRestSeconds = dashboard.settings.defaultBetweenWorkoutRestSeconds,
             onDismiss = {
                 showEditorSheet = false
                 editingWorkout = null
             },
-            onSave = { existing, title, cat, mins, ex, sets, reps, workS, restS, muscles, imgPath, addToday ->
-                onSaveWorkout(existing, title, cat, mins, ex, sets, reps, workS, restS, muscles, imgPath, addToday)
+            onSave = { existing, title, cat, mins, ex, sets, totalReps, workS, restS, betweenRestS, muscles, imgPath, addToday ->
+                onSaveWorkout(existing, title, cat, mins, ex, sets, totalReps, workS, restS, betweenRestS, muscles, imgPath, addToday)
                 showEditorSheet = false
                 editingWorkout = null
                 if (existing == null) selectedSegment = 0
@@ -465,7 +468,7 @@ private fun PrivateWorkoutRow(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "${item.sets}×${item.reps} · ${item.restSeconds}s",
+                        text = "${formatRepsDistribution(item.totalReps, item.sets)} · ${item.restSeconds}s/${item.betweenWorkoutRestSeconds}s",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontFeatureSettings = "tnum"
@@ -574,7 +577,7 @@ private fun LibraryWorkoutRow(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "${item.sets}×${item.reps} · ${item.restSeconds}s",
+                        text = "${formatRepsDistribution(item.totalReps, item.sets)} · ${item.restSeconds}s/${item.betweenWorkoutRestSeconds}s",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontFeatureSettings = "tnum"

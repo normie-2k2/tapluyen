@@ -34,9 +34,15 @@ class UserSettingsStore(context: Context) {
     }
 
     fun updateDefaultRestSeconds(seconds: Int) {
-        val clamped = seconds.coerceIn(5, 90)
+        val clamped = seconds.coerceIn(5, 180)
         prefs.edit().putInt(KEY_REST_SECONDS, clamped).apply()
         _settings.value = _settings.value.copy(defaultRestSeconds = clamped)
+    }
+
+    fun updateDefaultBetweenWorkoutRestSeconds(seconds: Int) {
+        val clamped = seconds.coerceIn(10, 300)
+        prefs.edit().putInt(KEY_BETWEEN_WORKOUT_REST_SECONDS, clamped).apply()
+        _settings.value = _settings.value.copy(defaultBetweenWorkoutRestSeconds = clamped)
     }
 
     fun setSoundEnabled(enabled: Boolean) {
@@ -92,7 +98,8 @@ class UserSettingsStore(context: Context) {
             isDarkTheme = prefs.getBoolean(KEY_DARK_THEME, true),
             dailyGoalMinutes = prefs.getInt(KEY_DAILY_GOAL, 20).coerceIn(5, 180),
             defaultWorkSeconds = prefs.getInt(KEY_WORK_SECONDS, 45).coerceIn(15, 180),
-            defaultRestSeconds = prefs.getInt(KEY_REST_SECONDS, 15).coerceIn(5, 90),
+            defaultRestSeconds = prefs.getInt(KEY_REST_SECONDS, 15).coerceIn(5, 180),
+            defaultBetweenWorkoutRestSeconds = prefs.getInt(KEY_BETWEEN_WORKOUT_REST_SECONDS, 60).coerceIn(10, 300),
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
             reminder = WorkoutReminderScheduler.loadLocalConfig(appContext),
             apkDownloadUrl = prefs.getString(KEY_APK_URL, "").orEmpty(),
@@ -106,6 +113,7 @@ class UserSettingsStore(context: Context) {
         private const val KEY_DAILY_GOAL = "daily_goal_minutes"
         private const val KEY_WORK_SECONDS = "default_work_seconds"
         private const val KEY_REST_SECONDS = "default_rest_seconds"
+        private const val KEY_BETWEEN_WORKOUT_REST_SECONDS = "default_between_workout_rest_seconds"
         private const val KEY_SOUND_ENABLED = "sound_enabled"
         private const val KEY_APK_URL = "apk_download_url"
         private const val KEY_CUSTOM_MUSCLE_GROUPS = "custom_muscle_groups"
