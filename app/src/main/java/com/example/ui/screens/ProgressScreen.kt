@@ -39,7 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -467,8 +466,11 @@ private fun MonthlyHeatmapCard(
                 }
             }
 
-            // Weekday labels
-            Row(modifier = Modifier.fillMaxWidth()) {
+            // Weekday labels (matched 6.dp spacing with matrix below)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 DAY_HEADERS.forEach { label ->
                     Text(
                         text = label,
@@ -526,7 +528,6 @@ private fun MonthlyHeatmapCard(
                                                 else -> Modifier
                                             }
                                         )
-                                        .minimumInteractiveComponentSize()
                                         .clickable { onSelectDate(cell.dateKey) }
                                         .testTag("heatmap_day_${cell.dateKey}"),
                                     contentAlignment = Alignment.Center
@@ -747,9 +748,9 @@ private fun HistoryLogRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+                .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -787,7 +788,8 @@ private fun HistoryLogRow(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
                     )
                     Text(
                         text = "· ${log.caloriesBurned} · $timeText",
@@ -795,7 +797,9 @@ private fun HistoryLogRow(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

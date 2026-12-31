@@ -401,7 +401,8 @@ private fun SegmentPillButton(
             fontWeight = FontWeight.Bold,
             color = fg,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp)
         )
     }
 }
@@ -427,9 +428,9 @@ private fun PrivateWorkoutRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, top = 11.dp, bottom = 11.dp, end = 4.dp),
+                .padding(start = 12.dp, top = 11.dp, bottom = 11.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -443,7 +444,7 @@ private fun PrivateWorkoutRow(
                 imagePath = item.imagePath,
                 category = item.category,
                 contentDescription = item.title,
-                size = 52.dp,
+                size = 50.dp,
                 cornerRadius = 15.dp
             )
 
@@ -459,7 +460,7 @@ private fun PrivateWorkoutRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CompactMetricChip(
@@ -475,32 +476,38 @@ private fun PrivateWorkoutRow(
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
             }
 
-            IconButton(
-                onClick = onToggleToday,
-                modifier = Modifier.testTag("pin_today_${item.id}")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                Icon(
-                    imageVector = if (item.inTodayPlan) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                    contentDescription = stringResource(R.string.nav_today),
-                    tint = if (item.inTodayPlan) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+                IconButton(
+                    onClick = onToggleToday,
+                    modifier = Modifier.testTag("pin_today_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = if (item.inTodayPlan) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = stringResource(R.string.nav_today),
+                        tint = if (item.inTodayPlan) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-            IconButton(
-                onClick = onDeleteOrRemove,
-                modifier = Modifier.testTag("remove_private_${item.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.DeleteOutline,
-                    contentDescription = stringResource(R.string.common_delete),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+                IconButton(
+                    onClick = onDeleteOrRemove,
+                    modifier = Modifier.testTag("remove_private_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.DeleteOutline,
+                        contentDescription = stringResource(R.string.common_delete),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
@@ -536,9 +543,9 @@ private fun LibraryWorkoutRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, top = 11.dp, bottom = 11.dp, end = 6.dp),
+                .padding(start = 12.dp, top = 11.dp, bottom = 11.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -552,7 +559,7 @@ private fun LibraryWorkoutRow(
                 imagePath = item.imagePath,
                 category = item.category,
                 contentDescription = item.title,
-                size = 52.dp,
+                size = 50.dp,
                 cornerRadius = 15.dp
             )
 
@@ -568,7 +575,7 @@ private fun LibraryWorkoutRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CompactMetricChip(
@@ -584,38 +591,44 @@ private fun LibraryWorkoutRow(
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
             }
 
-            IconButton(onClick = onPlay) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                IconButton(onClick = onPlay) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(R.string.today_start),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onTogglePrivate,
+                    modifier = Modifier.testTag("toggle_library_check_${item.id}")
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(R.string.today_start),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
+                        imageVector = if (item.inPrivateLibrary) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                        contentDescription = stringResource(R.string.workouts_private),
+                        tint = if (item.inPrivateLibrary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
-            }
-
-            IconButton(
-                onClick = onTogglePrivate,
-                modifier = Modifier.testTag("toggle_library_check_${item.id}")
-            ) {
-                Icon(
-                    imageVector = if (item.inPrivateLibrary) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                    contentDescription = stringResource(R.string.workouts_private),
-                    tint = if (item.inPrivateLibrary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(26.dp)
-                )
             }
         }
     }

@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -461,12 +463,14 @@ fun SettingsScreen(
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(
-                                            start = 12.dp,
-                                            end = if (isDefault) 12.dp else 4.dp,
-                                            top = 6.dp,
-                                            bottom = 6.dp
-                                        ),
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 36.dp)
+                                            .padding(
+                                                start = 12.dp,
+                                                end = if (isDefault) 12.dp else 6.dp,
+                                                top = 4.dp,
+                                                bottom = 4.dp
+                                            ),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
@@ -479,8 +483,7 @@ fun SettingsScreen(
                                         if (!isDefault) {
                                             Box(
                                                 modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .size(28.dp)
+                                                    .size(26.dp)
                                                     .clip(CircleShape)
                                                     .clickable { onRemoveMuscleGroup(muscle) }
                                                     .testTag("remove_muscle_$muscle"),
@@ -597,36 +600,40 @@ fun SettingsScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             WEEKDAYS.forEach { (dayNum, label) ->
                                 val active = dayNum in reminder.days
                                 Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (active) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.surfaceContainerHigh
-                                        )
-                                        .clickable {
-                                            val next = if (active && reminder.days.size > 1) {
-                                                reminder.days - dayNum
-                                            } else {
-                                                (reminder.days + dayNum).distinct().sorted()
-                                            }
-                                            onUpdateReminder(reminder.copy(days = next))
-                                        },
+                                    modifier = Modifier.weight(1f),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (active) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (active) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.surfaceContainerHigh
+                                            )
+                                            .clickable {
+                                                val next = if (active && reminder.days.size > 1) {
+                                                    reminder.days - dayNum
+                                                } else {
+                                                    (reminder.days + dayNum).distinct().sorted()
+                                                }
+                                                onUpdateReminder(reminder.copy(days = next))
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (active) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -771,11 +778,14 @@ private fun SettingsActionTile(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.widthIn(max = 136.dp)
             ) {
                 Text(
                     text = valueText,

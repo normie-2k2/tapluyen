@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -280,9 +281,12 @@ fun TodayScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(
                                         text = "${dashboard.todayMinutes}",
@@ -677,111 +681,127 @@ private fun WeeklyRhythmStrip(
                 )
             }
 
-            // Elongated 7-day duration bars with subtle goal dashed reference line
-            Box(modifier = Modifier.fillMaxWidth()) {
-                // Dashed goal guide line aligned to the bar area
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 20.dp, bottom = 24.dp)
-                        .height(barMaxHeight)
-                ) {
-                    val y = size.height * (1f - goalLineRatio)
-                    drawLine(
-                        color = goalLineColor,
-                        start = Offset(0f, y),
-                        end = Offset(size.width, y),
-                        strokeWidth = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                    )
+            // Elongated 7-day duration bars with goal dashed line locked to bar track height
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                // Duration labels row
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    weekDays.forEachIndexed { idx, (_, _, isToday) ->
+                        val mins = dayMinutes[idx]
+                        val metGoal = mins >= safeGoal
+                        Text(
+                            text = if (mins > 0) "${mins}p" else "0p",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = if (mins > 0 || isToday) FontWeight.Bold else FontWeight.Medium,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = when {
+                                metGoal -> primaryColor
+                                mins > 0 -> MaterialTheme.colorScheme.onSurface
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            },
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
+                // Exact-height bar layer with dashed goal guide line
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(barMaxHeight)
                 ) {
-                    weekDays.forEachIndexed { idx, (label, _, isToday) ->
-                        val mins = dayMinutes[idx]
-                        val heightFraction = if (mins > 0) {
-                            (mins.toFloat() / maxScale.toFloat()).coerceIn(0.14f, 1f)
-                        } else {
-                            0f
-                        }
-                        val metGoal = mins >= safeGoal
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val y = size.height * (1f - goalLineRatio)
+                        drawLine(
+                            color = goalLineColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                        )
+                    }
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            // Duration label above bar
-                            Text(
-                                text = if (mins > 0) "${mins}p" else "0p",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = if (mins > 0 || isToday) FontWeight.Bold else FontWeight.Medium,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = when {
-                                    metGoal -> primaryColor
-                                    mins > 0 -> MaterialTheme.colorScheme.onSurface
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                },
-                                maxLines = 1
-                            )
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        weekDays.forEachIndexed { idx, (_, _, isToday) ->
+                            val mins = dayMinutes[idx]
+                            val heightFraction = if (mins > 0) {
+                                (mins.toFloat() / maxScale.toFloat()).coerceIn(0.14f, 1f)
+                            } else {
+                                0f
+                            }
+                            val metGoal = mins >= safeGoal
 
-                            // Tall rounded bar track + gradient fill
                             Box(
-                                modifier = Modifier
-                                    .width(24.dp)
-                                    .height(barMaxHeight)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isToday) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                        else MaterialTheme.colorScheme.surfaceContainerHigh
-                                    )
-                                    .then(
-                                        if (isToday) Modifier.border(
-                                            1.dp,
-                                            primaryColor.copy(alpha = 0.75f),
-                                            RoundedCornerShape(10.dp)
-                                        ) else Modifier
-                                    ),
+                                modifier = Modifier.weight(1f),
                                 contentAlignment = Alignment.BottomCenter
                             ) {
-                                if (heightFraction > 0f) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(barMaxHeight * heightFraction)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    colors = if (metGoal) {
-                                                        listOf(OrangeGlowBright, primaryColor, OrangeGlowDeep)
-                                                    } else {
-                                                        listOf(
-                                                            primaryColor.copy(alpha = 0.9f),
-                                                            primaryColor.copy(alpha = 0.58f)
-                                                        )
-                                                    }
+                                Box(
+                                    modifier = Modifier
+                                        .width(24.dp)
+                                        .height(barMaxHeight)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            if (isToday) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                            else MaterialTheme.colorScheme.surfaceContainerHigh
+                                        )
+                                        .then(
+                                            if (isToday) Modifier.border(
+                                                1.dp,
+                                                primaryColor.copy(alpha = 0.75f),
+                                                RoundedCornerShape(10.dp)
+                                            ) else Modifier
+                                        ),
+                                    contentAlignment = Alignment.BottomCenter
+                                ) {
+                                    if (heightFraction > 0f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(barMaxHeight * heightFraction)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        colors = if (metGoal) {
+                                                            listOf(OrangeGlowBright, primaryColor, OrangeGlowDeep)
+                                                        } else {
+                                                            listOf(
+                                                                primaryColor.copy(alpha = 0.9f),
+                                                                primaryColor.copy(alpha = 0.58f)
+                                                            )
+                                                        }
+                                                    )
                                                 )
-                                            )
-                                    )
+                                        )
+                                    }
                                 }
                             }
-
-                            // Weekday label
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (isToday) primaryColor
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
+                    }
+                }
+
+                // Weekday labels row
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    weekDays.forEach { (label, _, isToday) ->
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (isToday) primaryColor
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -810,9 +830,9 @@ private fun TodayWorkoutRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+                .padding(start = 12.dp, top = 11.dp, bottom = 11.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -826,13 +846,13 @@ private fun TodayWorkoutRow(
                 imagePath = item.imagePath,
                 category = item.category,
                 contentDescription = item.title,
-                size = 52.dp,
+                size = 50.dp,
                 cornerRadius = 15.dp
             )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = item.title,
@@ -842,7 +862,7 @@ private fun TodayWorkoutRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CompactMetricChip(
@@ -858,41 +878,47 @@ private fun TodayWorkoutRow(
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
             }
 
-            IconButton(
-                onClick = onPlay,
-                modifier = Modifier.testTag("play_today_${item.id}")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
+                IconButton(
+                    onClick = onPlay,
+                    modifier = Modifier.testTag("play_today_${item.id}")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(R.string.today_start),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier.testTag("remove_today_${item.id}")
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(R.string.today_start),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(21.dp)
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.common_delete),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-            }
-
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.testTag("remove_today_${item.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.common_delete),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
             }
         }
     }

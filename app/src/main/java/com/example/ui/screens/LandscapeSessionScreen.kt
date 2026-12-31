@@ -246,48 +246,47 @@ fun LandscapeSessionScreen(
                     )
                 }
 
-                // Main 50/50 Landscape Split: Left Half (Sets 25% + Workouts 25%) | Right Half (Clock & Controls 50%)
-                Row(
+                // Responsive split: Landscape 50/50 (Left: Sets 25% + Workouts 25% | Right: Clock 50%); narrow/portrait stacks Clock over Sets+Workouts
+                BoxWithConstraints(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .weight(1f)
+                        .fillMaxWidth()
                 ) {
-                    // LEFT HALF (50%) -> Split 50/50: Far-left = Sets (25%), Mid-left = Workouts List (25%)
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        // FAR-LEFT 1/4: SETS COLUMN (Các hiệp)
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .testTag("session_sets_column"),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.94f else 1f),
-                            border = BorderStroke(1.dp, subtleCardBorderColor()),
-                            shape = RoundedCornerShape(20.dp),
-                            shadowElevation = if (isDark) 4.dp else 1.dp
+                    val isCompactPortrait = maxWidth < 520.dp
+
+                    val leftPanels: @Composable (Modifier) -> Unit = { containerMod ->
+                        Row(
+                            modifier = containerMod,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.session_sets_column),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                            // FAR-LEFT 1/4: SETS COLUMN (Các hiệp)
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .testTag("session_sets_column"),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.94f else 1f),
+                                border = BorderStroke(1.dp, subtleCardBorderColor()),
+                                shape = RoundedCornerShape(20.dp),
+                                shadowElevation = if (isDark) 4.dp else 1.dp
+                            ) {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.session_sets_column),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     if (currentExercise != null) {
                                         Surface(
                                             color = phaseContainerColor,
@@ -340,66 +339,68 @@ fun LandscapeSessionScreen(
                                         shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "Hiệp ${currentExercise.setRestSeconds}s",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = JetBrainsMonoFontFamily,
-                                                    fontFeatureSettings = "tnum"
-                                                ),
-                                                color = MaterialTheme.colorScheme.secondary,
-                                                maxLines = 1
-                                            )
-                                            Text(
-                                                text = "Bài ${currentExercise.betweenWorkoutRestSeconds}s",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = JetBrainsMonoFontFamily,
-                                                    fontFeatureSettings = "tnum"
-                                                ),
-                                                color = MaterialTheme.colorScheme.tertiary,
-                                                maxLines = 1
-                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "Hiệp ${currentExercise.setRestSeconds}s",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontFeatureSettings = "tnum"
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Bài ${currentExercise.betweenWorkoutRestSeconds}s",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontFeatureSettings = "tnum"
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.tertiary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        // MID-LEFT 1/4: SEQUENTIAL WORKOUTS LIST (Danh sách lần lượt các bài tập)
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .testTag("session_workouts_column"),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.94f else 1f),
-                            border = BorderStroke(1.dp, subtleCardBorderColor()),
-                            shape = RoundedCornerShape(20.dp),
-                            shadowElevation = if (isDark) 4.dp else 1.dp
-                        ) {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                val doneWorkouts = remember(session.items) { session.items.count { it.completed } }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.session_workouts_column),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                            // MID-LEFT 1/4: SEQUENTIAL WORKOUTS LIST (Danh sách lần lượt các bài tập)
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .testTag("session_workouts_column"),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.94f else 1f),
+                                border = BorderStroke(1.dp, subtleCardBorderColor()),
+                                shape = RoundedCornerShape(20.dp),
+                                shadowElevation = if (isDark) 4.dp else 1.dp
+                            ) {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    val doneWorkouts = remember(session.items) { session.items.count { it.completed } }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.session_workouts_column),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     Surface(
                                         color = if (doneWorkouts == session.items.size && session.items.isNotEmpty()) {
                                             MaterialTheme.colorScheme.secondaryContainer
@@ -446,102 +447,106 @@ fun LandscapeSessionScreen(
                             }
                         }
                     }
+                    }
 
                     // RIGHT HALF (50%): PRECISION CLOCK + PRIMARY ACTION CONTROLS
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        // Top bar: Exit, Phase Pill, Finish/Save
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    val rightClockPane: @Composable (Modifier) -> Unit = { containerMod ->
+                        Column(
+                            modifier = containerMod,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            IconButton(
-                                onClick = onDiscard,
-                                modifier = Modifier.testTag("session_exit_button")
+                            // Top bar: Exit, Phase Pill, Finish/Save
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .border(1.dp, subtleCardBorderColor(), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = stringResource(R.string.session_exit),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            }
-
-                            val phaseTitle = when (session.phase) {
-                                SessionPhase.WORK -> "${stringResource(R.string.session_work)} · H${safeSetIdx + 1}/${currentExercise?.sets ?: 1}"
-                                SessionPhase.SET_REST -> stringResource(R.string.session_rest_set)
-                                SessionPhase.WORKOUT_REST -> stringResource(R.string.session_rest_workout)
-                                SessionPhase.COMPLETED -> stringResource(R.string.session_completed)
-                            }
-                            Surface(
-                                color = phaseContainerColor,
-                                border = BorderStroke(1.dp, phaseColor.copy(alpha = 0.48f)),
-                                shape = RoundedCornerShape(50)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                IconButton(
+                                    onClick = onDiscard,
+                                    modifier = Modifier.testTag("session_exit_button")
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(8.dp)
+                                            .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(phaseColor)
-                                    )
-                                    Text(
-                                        text = phaseTitle,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = phaseColor,
-                                        maxLines = 1
+                                            .background(MaterialTheme.colorScheme.surface)
+                                            .border(1.dp, subtleCardBorderColor(), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = stringResource(R.string.session_exit),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                }
+
+                                val phaseTitle = when (session.phase) {
+                                    SessionPhase.WORK -> "${stringResource(R.string.session_work)} · H${safeSetIdx + 1}/${currentExercise?.sets ?: 1}"
+                                    SessionPhase.SET_REST -> stringResource(R.string.session_rest_set)
+                                    SessionPhase.WORKOUT_REST -> stringResource(R.string.session_rest_workout)
+                                    SessionPhase.COMPLETED -> stringResource(R.string.session_completed)
+                                }
+                                Surface(
+                                    color = phaseContainerColor,
+                                    border = BorderStroke(1.dp, phaseColor.copy(alpha = 0.48f)),
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .padding(horizontal = 6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(phaseColor)
+                                        )
+                                        Text(
+                                            text = phaseTitle,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = phaseColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                FilledIconButton(
+                                    onClick = onFinishSave,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondary,
+                                        contentColor = MaterialTheme.colorScheme.onSecondary
+                                    ),
+                                    modifier = Modifier.testTag("session_finish_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = stringResource(R.string.session_done),
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
                             }
 
-                            FilledIconButton(
-                                onClick = onFinishSave,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondary,
-                                    contentColor = MaterialTheme.colorScheme.onSecondary
-                                ),
-                                modifier = Modifier.testTag("session_finish_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = stringResource(R.string.session_done),
-                                    modifier = Modifier.size(21.dp)
-                                )
-                            }
-                        }
-
-                        // Responsive Dual-Ring Precision Clock
-                        BoxWithConstraints(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val dialSize = min(maxWidth, maxHeight).coerceIn(156.dp, 224.dp)
-                            Box(
-                                modifier = Modifier.size(dialSize),
+                            // Responsive Dual-Ring Precision Clock
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
                                 contentAlignment = Alignment.Center
                             ) {
+                                val dialSize = min(maxWidth, maxHeight).coerceIn(136.dp, 220.dp)
+                                Box(
+                                    modifier = Modifier.size(dialSize),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val stroke = 11.dp.toPx()
                                     val inset = stroke / 2f + 10.dp.toPx()
@@ -617,13 +622,19 @@ fun LandscapeSessionScreen(
                                     verticalArrangement = Arrangement.spacedBy(3.dp),
                                     modifier = Modifier.padding(horizontal = 24.dp)
                                 ) {
+                                    val timerFontSize = when {
+                                        dialSize < 158.dp -> 28.sp
+                                        dialSize < 186.dp -> 34.sp
+                                        else -> 42.sp
+                                    }
                                     Text(
                                         text = formattedTime,
                                         style = TimerDisplayTextStyle.copy(
-                                            fontSize = if (dialSize < 180.dp) 34.sp else 42.sp,
-                                            lineHeight = if (dialSize < 180.dp) 38.sp else 46.sp
+                                            fontSize = timerFontSize,
+                                            lineHeight = timerFontSize * 1.1f
                                         ),
                                         color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
                                         modifier = Modifier.testTag("landscape_timer_text")
                                     )
 
@@ -666,7 +677,7 @@ fun LandscapeSessionScreen(
                         // Bottom Action Controls
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             when (session.phase) {
@@ -677,7 +688,7 @@ fun LandscapeSessionScreen(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(44.dp)
+                                                .size(38.dp)
                                                 .clip(CircleShape)
                                                 .background(MaterialTheme.colorScheme.surface)
                                                 .border(1.dp, subtleCardBorderColor(), CircleShape),
@@ -686,7 +697,8 @@ fun LandscapeSessionScreen(
                                             Icon(
                                                 Icons.Filled.SkipPrevious,
                                                 contentDescription = "Bài trước",
-                                                tint = MaterialTheme.colorScheme.onSurface
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
                                     }
@@ -695,7 +707,7 @@ fun LandscapeSessionScreen(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(52.dp)
+                                            .height(50.dp)
                                             .shadow(
                                                 elevation = if (isDark) 10.dp else 4.dp,
                                                 shape = RoundedCornerShape(16.dp),
@@ -716,20 +728,23 @@ fun LandscapeSessionScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Filled.Check,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onPrimary,
-                                                modifier = Modifier.size(22.dp)
+                                                modifier = Modifier.size(20.dp)
                                             )
                                             Text(
                                                 text = stringResource(R.string.session_complete_set),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onPrimary
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -743,7 +758,7 @@ fun LandscapeSessionScreen(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(44.dp)
+                                                .size(38.dp)
                                                 .clip(CircleShape)
                                                 .background(MaterialTheme.colorScheme.surface)
                                                 .border(1.dp, subtleCardBorderColor(), CircleShape),
@@ -752,7 +767,8 @@ fun LandscapeSessionScreen(
                                             Icon(
                                                 imageVector = if (session.isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                                 contentDescription = if (session.isRunning) "Tạm dừng" else "Chạy",
-                                                tint = MaterialTheme.colorScheme.onSurface
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
                                     }
@@ -763,7 +779,7 @@ fun LandscapeSessionScreen(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(44.dp)
+                                                .size(38.dp)
                                                 .clip(CircleShape)
                                                 .background(MaterialTheme.colorScheme.surface)
                                                 .border(1.dp, subtleCardBorderColor(), CircleShape),
@@ -772,7 +788,8 @@ fun LandscapeSessionScreen(
                                             Icon(
                                                 Icons.Filled.SkipNext,
                                                 contentDescription = "Bài tiếp",
-                                                tint = MaterialTheme.colorScheme.onSurface
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
                                     }
@@ -810,7 +827,8 @@ fun LandscapeSessionScreen(
                                                     fontFamily = JetBrainsMonoFontFamily,
                                                     fontWeight = FontWeight.Bold
                                                 ),
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
                                             )
                                         }
                                     }
@@ -819,7 +837,7 @@ fun LandscapeSessionScreen(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(52.dp)
+                                            .height(50.dp)
                                             .clip(RoundedCornerShape(16.dp))
                                             .background(phaseColor)
                                             .clickable {
@@ -830,6 +848,7 @@ fun LandscapeSessionScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
@@ -843,7 +862,9 @@ fun LandscapeSessionScreen(
                                                 text = stringResource(R.string.session_skip_rest),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onPrimary
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -857,7 +878,7 @@ fun LandscapeSessionScreen(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(44.dp)
+                                                .size(38.dp)
                                                 .clip(CircleShape)
                                                 .background(MaterialTheme.colorScheme.surface)
                                                 .border(1.dp, subtleCardBorderColor(), CircleShape),
@@ -866,7 +887,8 @@ fun LandscapeSessionScreen(
                                             Icon(
                                                 imageVector = if (session.isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                                 contentDescription = if (session.isRunning) "Tạm dừng" else "Chạy",
-                                                tint = MaterialTheme.colorScheme.onSurface
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
                                     }
@@ -876,7 +898,7 @@ fun LandscapeSessionScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(52.dp)
+                                            .height(50.dp)
                                             .clip(RoundedCornerShape(16.dp))
                                             .background(MaterialTheme.colorScheme.secondary)
                                             .clickable {
@@ -900,12 +922,53 @@ fun LandscapeSessionScreen(
                                                 text = "Lưu buổi tập",
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSecondary
+                                                color = MaterialTheme.colorScheme.onSecondary,
+                                                maxLines = 1
                                             )
                                         }
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                    if (isCompactPortrait) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rightClockPane(
+                                Modifier
+                                    .weight(1.05f)
+                                    .fillMaxWidth()
+                            )
+                            leftPanels(
+                                Modifier
+                                    .weight(0.95f)
+                                    .fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            leftPanels(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                            rightClockPane(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
                         }
                     }
                 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -62,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +71,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -151,27 +154,32 @@ fun WorkoutSummarySheet(
                     )
                 }
 
-                IconButton(
-                    onClick = onToggleToday,
-                    modifier = Modifier.testTag("summary_pin_today")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    Icon(
-                        imageVector = if (workout.inTodayPlan) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = stringResource(R.string.nav_today),
-                        tint = if (workout.inTodayPlan) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                if (workout.builtIn) {
                     IconButton(
-                        onClick = onTogglePrivate,
-                        modifier = Modifier.testTag("summary_toggle_private")
+                        onClick = onToggleToday,
+                        modifier = Modifier.testTag("summary_pin_today")
                     ) {
                         Icon(
-                            imageVector = if (workout.inPrivateLibrary) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                            contentDescription = stringResource(R.string.workouts_private),
-                            tint = if (workout.inPrivateLibrary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            imageVector = if (workout.inTodayPlan) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                            contentDescription = stringResource(R.string.nav_today),
+                            tint = if (workout.inTodayPlan) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+
+                    if (workout.builtIn) {
+                        IconButton(
+                            onClick = onTogglePrivate,
+                            modifier = Modifier.testTag("summary_toggle_private")
+                        ) {
+                            Icon(
+                                imageVector = if (workout.inPrivateLibrary) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                contentDescription = stringResource(R.string.workouts_private),
+                                tint = if (workout.inPrivateLibrary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -262,7 +270,7 @@ fun WorkoutSummarySheet(
                     border = BorderStroke(1.dp, subtleCardBorderColor()),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
-                        .weight(0.9f)
+                        .weight(1f)
                         .height(54.dp)
                         .testTag("summary_edit_workout_button")
                 ) {
@@ -277,13 +285,15 @@ fun WorkoutSummarySheet(
                         text = stringResource(R.string.workouts_edit),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
                 Box(
                     modifier = Modifier
-                        .weight(1.2f)
+                        .weight(1.25f)
                         .height(54.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(
@@ -309,7 +319,9 @@ fun WorkoutSummarySheet(
                             text = stringResource(R.string.today_start),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -563,9 +575,10 @@ fun WorkoutEditorSheet(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -579,18 +592,20 @@ fun WorkoutEditorSheet(
                                 Text(
                                     text = stringResource(R.string.workouts_total_reps),
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .size(34.dp)
+                                        .size(36.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                         .clickable {
@@ -608,30 +623,46 @@ fun WorkoutEditorSheet(
                                     )
                                 }
 
-                                OutlinedTextField(
-                                    value = totalRepsText,
-                                    onValueChange = { raw ->
-                                        val digits = raw.filter { it.isDigit() }.take(4)
-                                        totalRepsText = digits
-                                    },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    textStyle = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum",
-                                        color = MaterialTheme.colorScheme.tertiary
-                                    ),
-                                    shape = RoundedCornerShape(12.dp),
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, subtleCardBorderColor()),
+                                    shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier
-                                        .width(78.dp)
-                                        .testTag("editor_total_reps_input")
-                                )
+                                        .width(72.dp)
+                                        .height(36.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        BasicTextField(
+                                            value = totalRepsText,
+                                            onValueChange = { raw ->
+                                                val digits = raw.filter { it.isDigit() }.take(4)
+                                                totalRepsText = digits
+                                            },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            cursorBrush = SolidColor(MaterialTheme.colorScheme.tertiary),
+                                            textStyle = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum",
+                                                color = MaterialTheme.colorScheme.tertiary,
+                                                textAlign = TextAlign.Center
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 4.dp)
+                                                .testTag("editor_total_reps_input")
+                                        )
+                                    }
+                                }
 
                                 Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .size(34.dp)
+                                        .size(36.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f))
                                         .clickable {
@@ -775,9 +806,10 @@ private fun StepperSettingRow(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -791,18 +823,20 @@ private fun StepperSettingRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .size(34.dp)
+                    .size(36.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClick = onDecrement)
@@ -817,23 +851,30 @@ private fun StepperSettingRow(
                 )
             }
 
-            Text(
-                text = valueText,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = tint,
+            Box(
                 modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .testTag("${testTagPrefix}_value")
-            )
+                    .width(72.dp)
+                    .height(36.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = tint,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.testTag("${testTagPrefix}_value")
+                )
+            }
 
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .size(34.dp)
+                    .size(36.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(tint.copy(alpha = 0.16f))
                     .clickable(onClick = onIncrement)

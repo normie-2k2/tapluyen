@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p2.1";
+  const APP_VERSION = "p2.2";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -754,7 +754,7 @@
       el("span", { style: "font-weight:700;font-size:14px", text: label }),
       el("div", { class: "stepper-ctrl" }, [
         el("button", { class: "stepper-btn", onClick: onMinus, text: "−" }),
-        el("span", { class: "mono", style: "min-width:46px;text-align:center;font-weight:800;color:var(--orange)", text: value }),
+        el("span", { class: "stepper-val mono", text: value }),
         el("button", { class: "stepper-btn plus", onClick: onPlus, text: "+" })
       ])
     ]);
@@ -1167,40 +1167,40 @@
         }, [ICONS.next(18), "Bỏ qua nghỉ"]),
         el("button", {
           class: "icon-btn soft",
-          style: "width:48px;height:48px",
+          style: "width:42px;height:42px;min-width:42px",
           "aria-label": session.running ? "Tạm dừng" : "Chạy",
           onClick: () => {
             session.running = !session.running;
             if (session.running) startTimer(); else clearInterval(timerId);
             renderSession();
           }
-        }, [session.running ? ICONS.pause(20) : ICONS.play(22)])
+        }, [session.running ? ICONS.pause(19) : ICONS.play(20)])
       ]);
     } else {
       controlsEl = el("div", { class: "phase-action-row" }, [
         el("button", {
           class: "icon-btn soft",
-          style: "width:44px;height:44px",
+          style: "width:40px;height:40px;min-width:40px",
           "aria-label": "Bài trước",
           onClick: () => selectSessionExercise(Math.max(0, session.index - 1))
         }, [ICONS.prev(18)]),
         el("button", {
           class: "btn-phase-main",
           onClick: completeCurrentSet
-        }, [ICONS.check(20), "Xong hiệp"]),
+        }, [ICONS.check(19), "Xong hiệp"]),
         el("button", {
           class: "icon-btn soft",
-          style: "width:44px;height:44px",
+          style: "width:40px;height:40px;min-width:40px",
           "aria-label": session.running ? "Tạm dừng" : "Chạy",
           onClick: () => {
             session.running = !session.running;
             if (session.running) startTimer(); else clearInterval(timerId);
             renderSession();
           }
-        }, [session.running ? ICONS.pause(19) : ICONS.play(21)]),
+        }, [session.running ? ICONS.pause(18) : ICONS.play(20)]),
         el("button", {
           class: "icon-btn soft",
-          style: "width:44px;height:44px",
+          style: "width:40px;height:40px;min-width:40px",
           "aria-label": "Bài tiếp",
           onClick: () => {
             if (session.index < session.items.length - 1) selectSessionExercise(session.index + 1);
@@ -1298,7 +1298,7 @@
     const chartWrap = el("div", { class: "week-chart-wrap" });
     chartWrap.appendChild(el("div", {
       class: "week-goal-line",
-      style: `bottom: calc(22px + (112px * ${goalBottomPct} / 100))`
+      style: `bottom: calc(19px + (112px * ${goalBottomPct} / 100))`
     }));
 
     const strip = el("div", { class: "week-strip" });
@@ -1352,25 +1352,27 @@
             el("div", { class: "row-title", text: wk.title }),
             el("div", { class: "row-meta mono" }, [
               el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
-              el("span", { text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s` })
+              el("span", { class: "row-meta-text", text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s` })
             ])
           ]),
-          el("button", {
-            class: "icon-btn accent",
-            style: "width:36px;height:36px;min-width:36px",
-            "aria-label": "Bắt đầu",
-            onClick: (e) => { e.stopPropagation(); startWorkout(wk); }
-          }, [ICONS.play(17)]),
-          el("button", {
-            class: "icon-btn",
-            "aria-label": "Xóa",
-            onClick: (e) => {
-              e.stopPropagation();
-              wk.inTodayPlan = false;
-              saveState();
-              render();
-            }
-          }, [ICONS.close(16)])
+          el("div", { class: "row-actions" }, [
+            el("button", {
+              class: "icon-btn accent",
+              style: "width:36px;height:36px;min-width:36px",
+              "aria-label": "Bắt đầu",
+              onClick: (e) => { e.stopPropagation(); startWorkout(wk); }
+            }, [ICONS.play(17)]),
+            el("button", {
+              class: "icon-btn",
+              "aria-label": "Xóa",
+              onClick: (e) => {
+                e.stopPropagation();
+                wk.inTodayPlan = false;
+                saveState();
+                render();
+              }
+            }, [ICONS.close(16)])
+          ])
         ]));
       });
     }
@@ -1605,10 +1607,10 @@
             el("div", { class: "row-title", text: wk.title }),
             el("div", { class: "row-meta mono" }, [
               el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
-              el("span", { text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s` })
+              el("span", { class: "row-meta-text", text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s` })
             ])
           ]),
-          ...actions
+          el("div", { class: "row-actions" }, actions)
         ]));
       });
     }

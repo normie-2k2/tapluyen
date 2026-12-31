@@ -347,6 +347,12 @@ html[data-theme="light"] .hero-card {
   border-color: rgba(245, 158, 11, 0.22);
 }
 
+.icon-badge.neutral {
+  background: var(--surface-high);
+  color: var(--muted);
+  border-color: var(--border);
+}
+
 /* Ring SVG */
 .ring-wrap {
   position: relative;
@@ -518,8 +524,8 @@ html[data-theme="light"] .hero-card {
 .workout-row {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 11px 8px 11px 10px;
+  gap: 10px;
+  padding: 11px 6px 11px 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -582,10 +588,26 @@ html[data-theme="light"] .hero-card {
 .row-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-top: 4px;
   font-size: 12px;
   color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.row-meta-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 /* Segmented switcher */
@@ -768,12 +790,12 @@ html[data-theme="light"] .hero-card {
   grid-template-columns: repeat(7, 1fr);
   gap: 8px;
   align-items: end;
-  height: 88px;
-  padding-top: 6px;
+  height: auto;
+  padding: 14px 16px;
 }
 
 .bar-slot {
-  height: 100%;
+  height: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -784,8 +806,8 @@ html[data-theme="light"] .hero-card {
 .bar-track {
   width: 100%;
   max-width: 24px;
-  height: 64px;
-  border-radius: 7px;
+  height: 72px;
+  border-radius: 8px;
   background: var(--surface-high);
   display: flex;
   align-items: flex-end;
@@ -794,7 +816,7 @@ html[data-theme="light"] .hero-card {
 
 .bar-fill {
   width: 100%;
-  border-radius: 7px;
+  border-radius: 8px;
   background: linear-gradient(180deg, var(--orange-bright), var(--orange-deep));
 }
 
@@ -857,11 +879,14 @@ html[data-theme="light"] .hero-card {
 }
 
 .nav-btn {
-  height: 48px;
+  width: 100%;
+  max-width: 68px;
+  height: 44px;
+  justify-self: center;
   border: none;
   background: transparent;
   color: var(--muted);
-  border-radius: 20px;
+  border-radius: 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1016,13 +1041,23 @@ html[data-theme="light"] .hero-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 6px 0;
 }
 
 .stepper-ctrl {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.stepper-val {
+  width: 72px;
+  text-align: center;
+  font-weight: 800;
+  color: var(--orange);
+  font-size: 15px;
 }
 
 .stepper-btn {
@@ -1106,10 +1141,14 @@ html[data-theme="light"] .hero-card {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
+  align-items: center;
 }
 
 .day-pill {
-  height: 40px;
+  width: 100%;
+  max-width: 40px;
+  aspect-ratio: 1;
+  justify-self: center;
   border-radius: 50%;
   border: none;
   background: var(--surface-high);
@@ -1117,6 +1156,7 @@ html[data-theme="light"] .hero-card {
   font-weight: 700;
   font-size: 12px;
   cursor: pointer;
+  padding: 0;
 }
 
 .day-pill.on {
@@ -1248,6 +1288,13 @@ html[data-theme="light"] .hero-card {
   font-weight: 800;
 }
 
+.session-panel-head > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .session-panel-foot {
   display: flex;
   align-items: center;
@@ -1274,7 +1321,7 @@ html[data-theme="light"] .hero-card {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   min-height: 0;
 }
 
@@ -1301,10 +1348,18 @@ html[data-theme="light"] .hero-card {
   gap: 8px;
 }
 
+.session-top .pill {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .clock-wrap {
   position: relative;
-  width: 196px;
-  height: 196px;
+  width: clamp(144px, min(40vw, 48dvh), 204px);
+  height: clamp(144px, min(40vw, 48dvh), 204px);
+  flex-shrink: 0;
   display: grid;
   place-items: center;
 }
@@ -1323,12 +1378,12 @@ html[data-theme="light"] .hero-card {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 22px;
+  padding: 20px;
   text-align: center;
 }
 
 .clock-digits {
-  font-size: 40px;
+  font-size: clamp(28px, 6.2dvh, 40px);
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1.05;
@@ -1341,7 +1396,7 @@ html[data-theme="light"] .hero-card {
   font-weight: 800;
   background: var(--orange-soft);
   color: var(--orange);
-  max-width: 146px;
+  max-width: 82%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1360,7 +1415,7 @@ html[data-theme="light"] .hero-card {
 .clock-ex {
   font-size: 12px;
   color: var(--muted);
-  max-width: 146px;
+  max-width: 82%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1370,12 +1425,13 @@ html[data-theme="light"] .hero-card {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .btn-phase-main {
   flex: 1;
-  min-height: 50px;
+  min-width: 0;
+  min-height: 48px;
   border: none;
   border-radius: 16px;
   background: linear-gradient(90deg, var(--orange-bright), var(--orange), var(--orange-deep));
@@ -1386,9 +1442,10 @@ html[data-theme="light"] .hero-card {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   cursor: pointer;
-  padding: 0 14px;
+  padding: 0 12px;
+  white-space: nowrap;
 }
 
 .btn-phase-main.emerald {
