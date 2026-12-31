@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [WorkoutEntity::class, WorkoutLogEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class NhipTapDatabase : RoomDatabase() {
@@ -26,6 +26,12 @@ abstract class NhipTapDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workouts ADD COLUMN reps INTEGER NOT NULL DEFAULT 12")
+            }
+        }
+
         fun getInstance(context: Context): NhipTapDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -33,7 +39,7 @@ abstract class NhipTapDatabase : RoomDatabase() {
                     NhipTapDatabase::class.java,
                     "nhiptap_local.db"
                 )
-                    .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

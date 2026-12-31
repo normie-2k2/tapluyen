@@ -86,6 +86,7 @@ fun WorkoutsScreen(
         durationMinutes: Int,
         exercises: List<String>,
         sets: Int,
+        reps: Int,
         workSeconds: Int,
         restSeconds: Int,
         muscleGroups: List<String>,
@@ -356,8 +357,8 @@ fun WorkoutsScreen(
                 showEditorSheet = false
                 editingWorkout = null
             },
-            onSave = { existing, title, cat, mins, ex, sets, workS, restS, muscles, imgPath, addToday ->
-                onSaveWorkout(existing, title, cat, mins, ex, sets, workS, restS, muscles, imgPath, addToday)
+            onSave = { existing, title, cat, mins, ex, sets, reps, workS, restS, muscles, imgPath, addToday ->
+                onSaveWorkout(existing, title, cat, mins, ex, sets, reps, workS, restS, muscles, imgPath, addToday)
                 showEditorSheet = false
                 editingWorkout = null
                 if (existing == null) selectedSegment = 0
@@ -464,7 +465,7 @@ private fun PrivateWorkoutRow(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "${item.sets} hiệp · ${item.restSeconds}s",
+                        text = "${item.sets}×${item.reps} · ${item.restSeconds}s",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontFeatureSettings = "tnum"
@@ -573,7 +574,7 @@ private fun LibraryWorkoutRow(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "${item.sets} hiệp · ${item.restSeconds}s",
+                        text = "${item.sets}×${item.reps} · ${item.restSeconds}s",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontFeatureSettings = "tnum"

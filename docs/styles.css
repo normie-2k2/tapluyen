@@ -61,8 +61,7 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  min-height: 100dvh;
-  overflow-x: hidden;
+  min-height: 100%;
 }
 
 .mono {
@@ -79,6 +78,7 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  overflow-x: clip;
 }
 
 .screen-root {
@@ -363,12 +363,60 @@ html[data-theme="light"] .hero-card {
   font-weight: 800;
 }
 
-/* Weekly rhythm strip */
+/* Weekly workout duration chart */
+.week-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.week-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.week-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.week-days-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.week-goal-mark {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--orange);
+  opacity: 0.85;
+}
+
+.week-chart-wrap {
+  position: relative;
+}
+
+.week-goal-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed rgba(255, 106, 0, 0.34);
+  pointer-events: none;
+  z-index: 1;
+}
+
 .week-strip {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
   text-align: center;
+  align-items: end;
 }
 
 .week-col {
@@ -378,10 +426,30 @@ html[data-theme="light"] .hero-card {
   gap: 6px;
 }
 
+.week-min {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  opacity: 0.45;
+  line-height: 1;
+}
+
+.week-min.has {
+  color: var(--text);
+  font-weight: 700;
+  opacity: 1;
+}
+
+.week-min.met {
+  color: var(--orange);
+  font-weight: 800;
+  opacity: 1;
+}
+
 .week-track {
-  width: 22px;
-  height: 28px;
-  border-radius: 8px;
+  width: 24px;
+  height: 112px;
+  border-radius: 10px;
   background: var(--surface-high);
   display: flex;
   align-items: flex-end;
@@ -389,19 +457,25 @@ html[data-theme="light"] .hero-card {
 }
 
 .week-track.today {
-  border: 1px solid var(--orange);
+  background: var(--orange-soft);
+  border: 1px solid rgba(255, 106, 0, 0.72);
 }
 
 .week-fill {
   width: 100%;
-  border-radius: 8px;
-  background: linear-gradient(180deg, var(--orange-bright), var(--orange));
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 106, 0, 0.9), rgba(255, 106, 0, 0.56));
+}
+
+.week-fill.met {
+  background: linear-gradient(180deg, var(--orange-bright), var(--orange), var(--orange-deep));
 }
 
 .week-lbl {
   font-size: 11px;
   font-weight: 600;
   color: var(--muted);
+  line-height: 1.2;
 }
 
 .week-lbl.today {
@@ -759,6 +833,12 @@ html[data-theme="light"] .hero-card {
   justify-content: center;
   pointer-events: none;
   z-index: 20;
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+  contain: layout style paint;
 }
 
 .nav-capsule {
@@ -768,19 +848,17 @@ html[data-theme="light"] .hero-card {
   height: 64px;
   padding: 0 8px;
   border-radius: 28px;
-  background: rgba(20, 20, 23, 0.94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   align-items: center;
 }
 
 html[data-theme="light"] .nav-capsule {
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 .nav-btn {
@@ -795,7 +873,10 @@ html[data-theme="light"] .nav-capsule {
   justify-content: center;
   gap: 3px;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .nav-btn.active {
@@ -818,16 +899,18 @@ html[data-theme="light"] .nav-capsule {
 }
 
 .nav-dot {
-  width: 0;
-  height: 0;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: var(--orange);
-  transition: width 0.2s ease, height 0.2s ease;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 .nav-btn.active .nav-dot {
-  width: 4px;
-  height: 4px;
+  opacity: 1;
+  transform: scale(1);
 }
 
 /* FAB */

@@ -31,6 +31,7 @@ data class SessionExercise(
     val title: String,
     val category: WorkoutCategory,
     val sets: Int = 3,
+    val reps: Int = 12,
     val workSeconds: Int,
     val restSeconds: Int,
     val imagePath: String? = null,
@@ -124,6 +125,7 @@ class FitnessViewModel(
         durationMinutes: Int,
         exercises: List<String>,
         sets: Int,
+        reps: Int,
         workSeconds: Int,
         restSeconds: Int,
         muscleGroups: List<String>,
@@ -140,6 +142,7 @@ class FitnessViewModel(
                     calories = estimatedCalories,
                     exercises = exercises,
                     sets = sets,
+                    reps = reps.coerceIn(1, 200),
                     workSeconds = workSeconds,
                     restSeconds = restSeconds,
                     muscleGroups = muscleGroups,
@@ -156,6 +159,7 @@ class FitnessViewModel(
                     calories = estimatedCalories,
                     exercises = exercises,
                     sets = sets,
+                    reps = reps.coerceIn(1, 200),
                     workSeconds = workSeconds,
                     restSeconds = restSeconds,
                     muscleGroups = muscleGroups,
@@ -233,12 +237,14 @@ class FitnessViewModel(
         val workSec = workout.workSeconds.takeIf { it >= 10 } ?: settings.defaultWorkSeconds
         val restSec = workout.restSeconds.takeIf { it >= 5 } ?: settings.defaultRestSeconds
         val totalSets = workout.sets.coerceIn(1, 20)
+        val totalReps = workout.reps.coerceIn(1, 200)
         val list = workout.exercises.ifEmpty { listOf(workout.title) }.mapIndexed { idx, name ->
             SessionExercise(
                 id = "${workout.id}_$idx",
                 title = name,
                 category = workout.category,
                 sets = totalSets,
+                reps = totalReps,
                 workSeconds = workSec,
                 restSeconds = if (idx == workout.exercises.lastIndex) 0 else restSec,
                 imagePath = workout.imagePath,
@@ -273,6 +279,7 @@ class FitnessViewModel(
                 title = wk.title,
                 category = wk.category,
                 sets = wk.sets.coerceIn(1, 20),
+                reps = wk.reps.coerceIn(1, 200),
                 workSeconds = approxWork,
                 restSeconds = if (idx == todayList.lastIndex) 0 else settings.defaultRestSeconds,
                 imagePath = wk.imagePath,

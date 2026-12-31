@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p1.2";
+  const APP_VERSION = "p1.6";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -488,9 +488,10 @@
         )));
       }
 
+      const repsVal = workout.reps || 12;
       body.appendChild(el("div", { class: "stat-grid-4" }, [
         el("div", { class: "stat-box" }, [el("span", { text: "Số hiệp" }), el("strong", { class: "mono", text: String(workout.sets || 3) })]),
-        el("div", { class: "stat-box" }, [el("span", { text: "Tập" }), el("strong", { class: "mono", text: `${workout.workSeconds}s` })]),
+        el("div", { class: "stat-box" }, [el("span", { text: "Số lượng" }), el("strong", { class: "mono", text: String(repsVal) })]),
         el("div", { class: "stat-box" }, [el("span", { text: "Nghỉ" }), el("strong", { class: "mono", text: `${workout.restSeconds}s` })]),
         el("div", { class: "stat-box" }, [el("span", { text: `${workout.calories} kcal` }), el("strong", { class: "mono", text: `${workout.durationMinutes}p` })])
       ]));
@@ -500,7 +501,11 @@
         exCard.appendChild(el("div", { style: "display:flex;align-items:center;gap:10px" }, [
           el("span", { class: "pill mono", style: "width:26px;height:26px;padding:0;justify-content:center;font-size:11px", text: String(i + 1) }),
           el("span", { style: "flex:1;font-size:14px", text: ex }),
-          el("span", { class: "mono", style: "font-size:12px;color:var(--muted)", text: `${workout.sets || 3}×${workout.workSeconds}s` })
+          el("span", {
+            class: "mono",
+            style: "font-size:12px;font-weight:800;color:var(--orange)",
+            text: `${workout.sets || 3} × ${repsVal}`
+          })
         ]));
       });
       body.appendChild(exCard);
@@ -525,6 +530,7 @@
     let title = existing ? existing.title : "";
     const category = existing ? existing.category : "FULL_BODY";
     let sets = existing ? (existing.sets || 3) : 3;
+    let reps = existing ? (existing.reps || 12) : 12;
     const workSec = existing ? existing.workSeconds : state.settings.defaultWorkSeconds;
     let restSec = existing ? existing.restSeconds : state.settings.defaultRestSeconds;
     let muscles = existing ? [...(existing.muscleGroups || [])] : [];
@@ -586,6 +592,7 @@
 
       const stepBox = el("div", { class: "card", style: "padding:10px 14px" }, [
         stepperRow("Số hiệp", String(sets), () => { sets = Math.max(1, sets - 1); renderForm(body); }, () => { sets = Math.min(20, sets + 1); renderForm(body); }),
+        stepperRow("Số lượng", String(reps), () => { reps = Math.max(1, reps - 1); renderForm(body); }, () => { reps = Math.min(200, reps + 1); renderForm(body); }),
         stepperRow("Nghỉ", `${restSec}s`, () => { restSec = Math.max(5, restSec - 5); renderForm(body); }, () => { restSec = Math.min(180, restSec + 5); renderForm(body); })
       ]);
       body.appendChild(stepBox);
@@ -614,6 +621,7 @@
               durationMinutes: computedDuration,
               calories: computedDuration * 8,
               sets,
+              reps,
               workSeconds: workSec,
               restSeconds: restSec,
               muscleGroups: muscles,
@@ -631,6 +639,7 @@
               durationMinutes: computedDuration,
               calories: computedDuration * 8,
               sets,
+              reps,
               workSeconds: workSec,
               restSeconds: restSec,
               muscleGroups: muscles,
@@ -672,6 +681,7 @@
       title: ex,
       category: wk.category,
       sets: wk.sets || 3,
+      reps: wk.reps || 12,
       workSeconds: wk.workSeconds || state.settings.defaultWorkSeconds,
       restSeconds: i === arr.length - 1 ? 0 : (wk.restSeconds || state.settings.defaultRestSeconds),
       imageData: wk.imageData,
@@ -695,6 +705,7 @@
       title: wk.title,
       category: wk.category,
       sets: wk.sets || 3,
+      reps: wk.reps || 12,
       workSeconds: Math.max(30, wk.durationMinutes * 60),
       restSeconds: i === list.length - 1 ? 0 : state.settings.defaultRestSeconds,
       imageData: wk.imageData,
@@ -866,7 +877,11 @@
         thumbNode(ex, 38),
         el("div", { class: "row-info" }, [
           el("div", { class: "row-title", style: ex.completed ? "text-decoration:line-through;color:var(--muted)" : "", text: ex.title }),
-          el("div", { class: "mono", style: "font-size:11px;color:var(--muted)", text: `${ex.sets}×${ex.workSeconds}s` })
+          el("div", {
+            class: "mono",
+            style: "font-size:11px;color:var(--muted)",
+            text: `${ex.sets} × ${ex.reps || 12}`
+          })
         ]),
         el("button", {
           class: `check-box ${ex.completed ? "checked" : ""}`,
@@ -937,27 +952,62 @@
       el("button", { class: "btn-primary", onClick: startAllToday }, [ICONS.play(22), "Bắt đầu"])
     ]));
 
-    // 7-day strip
+    // Elongated 7-day workout duration chart
     const mon = new Date();
     const diff = (mon.getDay() + 6) % 7;
     mon.setDate(mon.getDate() - diff);
-    const strip = el("div", { class: "card week-strip", style: "padding:12px" });
+    const weekEntries = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(mon);
       d.setDate(mon.getDate() + i);
       const k = dateKeyOf(d);
-      const mins = snap.minutesByDate[k] || 0;
-      const ratio = Math.min(1, mins / goal);
-      const fillH = mins > 0 ? Math.max(26, ratio * 100) : 0;
-      const isToday = k === snap.todayKey;
-      strip.appendChild(el("div", { class: "week-col" }, [
-        el("div", { class: `week-track ${isToday ? "today" : ""}` }, [
-          fillH > 0 ? el("div", { class: "week-fill", style: `height:${fillH}%` }) : null
-        ]),
-        el("span", { class: `week-lbl ${isToday ? "today" : ""}`, text: WEEKDAYS[i] })
-      ]));
+      weekEntries.push({
+        label: WEEKDAYS[i],
+        mins: snap.minutesByDate[k] || 0,
+        isToday: k === snap.todayKey
+      });
     }
-    screenRoot.appendChild(strip);
+    const weeklyTotal = weekEntries.reduce((sum, item) => sum + item.mins, 0);
+    const activeDays = weekEntries.filter((item) => item.mins > 0).length;
+    const maxScale = Math.max(goal, ...weekEntries.map((item) => item.mins), 10);
+    const goalBottomPct = Math.min(100, Math.max(15, Math.round((goal / maxScale) * 100)));
+
+    const weekCard = el("div", { class: "card week-card" });
+    weekCard.appendChild(el("div", { class: "week-card-head" }, [
+      el("div", { class: "week-card-meta" }, [
+        el("span", { class: "metric-chip mono" }, [ICONS.timer(13), `${weeklyTotal}p`]),
+        el("span", { class: "week-days-count mono", text: `${activeDays}/7` })
+      ]),
+      el("span", { class: "week-goal-mark mono", text: `${goal}p` })
+    ]));
+
+    const chartWrap = el("div", { class: "week-chart-wrap" });
+    chartWrap.appendChild(el("div", {
+      class: "week-goal-line",
+      style: `bottom: calc(22px + (112px * ${goalBottomPct} / 100))`
+    }));
+
+    const strip = el("div", { class: "week-strip" });
+    weekEntries.forEach(({ label, mins, isToday }) => {
+      const metGoal = mins >= goal;
+      const fillH = mins > 0 ? Math.max(14, Math.min(100, Math.round((mins / maxScale) * 100))) : 0;
+      strip.appendChild(el("div", { class: "week-col" }, [
+        el("span", {
+          class: `week-min mono ${metGoal ? "met" : mins > 0 ? "has" : ""}`,
+          text: `${mins}p`
+        }),
+        el("div", { class: `week-track ${isToday ? "today" : ""}` }, [
+          fillH > 0 ? el("div", {
+            class: `week-fill ${metGoal ? "met" : ""}`,
+            style: `height:${fillH}%`
+          }) : null
+        ]),
+        el("span", { class: `week-lbl ${isToday ? "today" : ""}`, text: label })
+      ]));
+    });
+    chartWrap.appendChild(strip);
+    weekCard.appendChild(chartWrap);
+    screenRoot.appendChild(weekCard);
 
     screenRoot.appendChild(el("div", { class: "section-head" }, [
       el("div", { class: "section-head-left" }, [
@@ -988,7 +1038,7 @@
             el("div", { class: "row-title", text: wk.title }),
             el("div", { class: "row-meta mono" }, [
               el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
-              el("span", { text: `${wk.sets || 3} hiệp · ${wk.restSeconds}s` })
+              el("span", { text: `${wk.sets || 3}×${wk.reps || 12} · ${wk.restSeconds}s` })
             ])
           ]),
           el("button", {
@@ -1241,7 +1291,7 @@
             el("div", { class: "row-title", text: wk.title }),
             el("div", { class: "row-meta mono" }, [
               el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
-              el("span", { text: `${wk.sets || 3} hiệp · ${wk.restSeconds}s` })
+              el("span", { text: `${wk.sets || 3}×${wk.reps || 12} · ${wk.restSeconds}s` })
             ])
           ]),
           ...actions
@@ -1505,19 +1555,24 @@
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === currentTab);
     });
-    screenRoot.innerHTML = "";
+    const prevHeight = screenRoot.offsetHeight;
+    if (prevHeight > 0) screenRoot.style.minHeight = `${prevHeight}px`;
+    screenRoot.replaceChildren();
     const snap = statsSnapshot();
     if (currentTab === "today") renderToday(snap);
     else if (currentTab === "progress") renderProgress(snap);
     else if (currentTab === "workouts") renderWorkouts();
     else renderSettings();
+    screenRoot.style.minHeight = "";
   }
 
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      currentTab = btn.dataset.tab;
+      const targetTab = btn.dataset.tab;
+      if (targetTab === currentTab) return;
+      currentTab = targetTab;
       render();
-      window.scrollTo({ top: 0, behavior: "instant" });
+      window.scrollTo(0, 0);
     });
   });
 

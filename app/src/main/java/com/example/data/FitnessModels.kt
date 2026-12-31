@@ -35,6 +35,7 @@ data class WorkoutItem(
     val calories: Int,
     val exercises: List<String>,
     val sets: Int = 3,
+    val reps: Int = 12,
     val workSeconds: Int = 45,
     val restSeconds: Int = 15,
     val muscleGroups: List<String> = emptyList(),

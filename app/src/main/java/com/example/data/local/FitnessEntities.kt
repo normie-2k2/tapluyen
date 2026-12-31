@@ -16,6 +16,7 @@ data class WorkoutEntity(
     val calories: Int,
     val exercisesSerialized: String,
     val sets: Int = 3,
+    val reps: Int = 12,
     val workSeconds: Int,
     val restSeconds: Int,
     val muscleGroupsSerialized: String = "",
@@ -37,6 +38,7 @@ data class WorkoutEntity(
             .map { it.trim() }
             .filter { it.isNotBlank() },
         sets = sets.coerceIn(1, 20),
+        reps = reps.coerceIn(1, 200),
         workSeconds = workSeconds,
         restSeconds = restSeconds,
         muscleGroups = muscleGroupsSerialized
@@ -83,6 +85,7 @@ fun WorkoutItem.toEntity(): WorkoutEntity = WorkoutEntity(
     calories = calories,
     exercisesSerialized = exercises.joinToString("\n"),
     sets = sets.coerceIn(1, 20),
+    reps = reps.coerceIn(1, 200),
     workSeconds = workSeconds,
     restSeconds = restSeconds,
     muscleGroupsSerialized = muscleGroups.joinToString(","),

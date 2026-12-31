@@ -30,7 +30,7 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Remove
@@ -188,7 +188,7 @@ fun WorkoutSummarySheet(
                 }
             }
 
-            // 4-Metric Compact Grid: Sets, Work, Rest, Total Min
+            // 4-Metric Compact Grid: Sets, Reps, Rest, Total Min
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -201,9 +201,9 @@ fun WorkoutSummarySheet(
                     modifier = Modifier.weight(1f)
                 )
                 SummaryStatBox(
-                    icon = Icons.Filled.HourglassTop,
-                    value = "${workout.workSeconds}s",
-                    label = stringResource(R.string.settings_work_sec),
+                    icon = Icons.Filled.FitnessCenter,
+                    value = "${workout.reps}",
+                    label = stringResource(R.string.workouts_reps),
                     tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f)
                 )
@@ -265,12 +265,13 @@ fun WorkoutSummarySheet(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = "${workout.sets}×${workout.workSeconds}s",
+                                    text = "${workout.sets} × ${workout.reps}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -404,6 +405,7 @@ fun WorkoutEditorSheet(
         durationMinutes: Int,
         exercises: List<String>,
         sets: Int,
+        reps: Int,
         workSeconds: Int,
         restSeconds: Int,
         muscleGroups: List<String>,
@@ -418,6 +420,7 @@ fun WorkoutEditorSheet(
     var title by remember(existing?.id) { mutableStateOf(existing?.title.orEmpty()) }
     val category = existing?.category ?: WorkoutCategory.FULL_BODY
     var sets by remember(existing?.id) { mutableIntStateOf(existing?.sets ?: 3) }
+    var reps by remember(existing?.id) { mutableIntStateOf(existing?.reps ?: 12) }
     val workSeconds = existing?.workSeconds ?: defaultWorkSeconds
     var restSeconds by remember(existing?.id) { mutableIntStateOf(existing?.restSeconds ?: defaultRestSeconds) }
     var selectedMuscles by remember(existing?.id) { mutableStateOf(existing?.muscleGroups.orEmpty()) }
@@ -559,7 +562,7 @@ fun WorkoutEditorSheet(
                 }
             }
 
-            // Detailed setup: Sets + Rest Seconds steppers
+            // Detailed setup: Sets + Quantity (Reps) + Rest Seconds steppers
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, subtleCardBorderColor()),
@@ -578,6 +581,15 @@ fun WorkoutEditorSheet(
                         onDecrement = { sets = (sets - 1).coerceAtLeast(1) },
                         onIncrement = { sets = (sets + 1).coerceAtMost(20) },
                         testTagPrefix = "editor_sets"
+                    )
+                    StepperSettingRow(
+                        icon = Icons.Filled.FitnessCenter,
+                        label = stringResource(R.string.workouts_reps),
+                        valueText = "$reps",
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        onDecrement = { reps = (reps - 1).coerceAtLeast(1) },
+                        onIncrement = { reps = (reps + 1).coerceAtMost(200) },
+                        testTagPrefix = "editor_reps"
                     )
                     StepperSettingRow(
                         icon = Icons.Filled.SelfImprovement,
@@ -638,6 +650,7 @@ fun WorkoutEditorSheet(
                             computedMinutes,
                             parsed,
                             sets,
+                            reps,
                             workSeconds,
                             restSeconds,
                             selectedMuscles,
