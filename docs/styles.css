@@ -53,6 +53,7 @@ html[data-theme="light"] {
 *, *::before, *::after {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 html, body {
@@ -63,6 +64,8 @@ html, body {
   font-family: var(--font-sans);
   height: 100%;
   overflow: hidden;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
 }
 
 .mono {
@@ -969,7 +972,7 @@ html[data-theme="light"] .hero-card {
   background: var(--surface-low);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 16px;
   padding: 12px 14px;
   outline: none;
 }
@@ -1129,7 +1132,7 @@ html[data-theme="light"] .hero-card {
   background: var(--surface-low);
   color: var(--amber);
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
   text-align: center;
   outline: none;

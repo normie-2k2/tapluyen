@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p2.0";
+  const APP_VERSION = "p2.1";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -1867,6 +1867,14 @@
       render();
       screenRoot.scrollTop = 0;
     });
+  });
+
+  document.addEventListener("dblclick", (e) => {
+    e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener("gesturestart", (e) => {
+    e.preventDefault();
   });
 
   if ("serviceWorker" in navigator) {
