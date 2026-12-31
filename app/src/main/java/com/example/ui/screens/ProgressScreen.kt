@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,12 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -71,6 +66,7 @@ import com.example.ui.DashboardState
 import com.example.ui.FitnessViewModel
 import com.example.ui.components.CompactMetricChip
 import com.example.ui.components.IconBadgeBox
+import com.example.ui.components.WeeklyDurationChart
 import com.example.ui.components.WorkoutThumbnail
 import com.example.ui.components.subtleCardBorderColor
 import com.example.ui.components.workoutCategoryAccent
@@ -84,8 +80,6 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.MetricMonoTextStyle
 import com.example.ui.theme.OrangeBorderSubtleDark
 import com.example.ui.theme.OrangeBorderSubtleLight
-import com.example.ui.theme.OrangeGlowBright
-import com.example.ui.theme.OrangeGlowDeep
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -209,14 +203,13 @@ fun ProgressScreen(
             }
         }
 
-        // Top Monthly Heatmap Calendar
+        // Top Monthly Heatmap Calendar (auto-scaled intensity by month peak)
         item(key = "heatmap") {
             MonthlyHeatmapCard(
                 year = displayedYear,
                 monthZeroBased = displayedMonth,
                 cells = monthCells,
                 minutesByDate = dashboard.minutesByDate,
-                dailyGoalMinutes = dashboard.settings.dailyGoalMinutes,
                 isDarkTheme = dashboard.settings.isDarkTheme,
                 selectedDateKey = selectedDateKey,
                 onPrevMonth = {
@@ -266,11 +259,12 @@ fun ProgressScreen(
             }
         }
 
-        // Compact 7-Day Activity Bar Chart
+        // Weekly Training Duration Bar Chart (shared with Workouts tab)
         item(key = "weekly_chart") {
-            WeeklyMiniBarChart(
+            WeeklyDurationChart(
                 minutesByDate = dashboard.minutesByDate,
-                dailyGoalMinutes = dashboard.settings.dailyGoalMinutes
+                barMaxHeight = 96.dp,
+                tag = "progress_weekly_chart"
             )
         }
 
@@ -382,7 +376,6 @@ private fun MonthlyHeatmapCard(
     monthZeroBased: Int,
     cells: List<CalendarDayCell?>,
     minutesByDate: Map<String, Int>,
-    dailyGoalMinutes: Int,
     isDarkTheme: Boolean,
     selectedDateKey: String,
     onPrevMonth: () -> Unit,
@@ -392,6 +385,9 @@ private fun MonthlyHeatmapCard(
     val todayKey = remember { FitnessViewModel.todayDateKey() }
     val emptyColor = if (isDarkTheme) HeatmapEmptyDark else HeatmapEmptyLight
     val weeks = remember(cells) { cells.chunked(7) }
+    val monthMaxMinutes = remember(cells, minutesByDate) {
+        cells.filterNotNull().maxOfOrNull { minutesByDate[it.dateKey] ?: 0 } ?: 0
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -498,7 +494,7 @@ private fun MonthlyHeatmapCard(
                                 )
                             } else {
                                 val mins = minutesByDate[cell.dateKey] ?: 0
-                                val bg = heatmapColor(mins, dailyGoalMinutes, emptyColor)
+                                val bg = heatmapColor(mins, monthMaxMinutes, emptyColor)
                                 val isSelected = cell.dateKey == selectedDateKey
                                 val isToday = cell.dateKey == todayKey
                                 val textColor = if (mins > 0) {
@@ -570,119 +566,17 @@ private fun MonthlyHeatmapCard(
     }
 }
 
-@Composable
-private fun WeeklyMiniBarChart(
-    minutesByDate: Map<String, Int>,
-    dailyGoalMinutes: Int
-) {
-    val barData = remember(minutesByDate) {
-        val cal = Calendar.getInstance()
-        val dow = cal.get(Calendar.DAY_OF_WEEK)
-        val diffToMon = (dow + 5) % 7
-        cal.add(Calendar.DAY_OF_YEAR, -diffToMon)
-        (0..6).map { idx ->
-            val key = String.format(
-                Locale.US,
-                "%04d-%02d-%02d",
-                cal.get(Calendar.YEAR),
-                cal.get(Calendar.MONTH) + 1,
-                cal.get(Calendar.DAY_OF_MONTH)
-            )
-            val mins = minutesByDate[key] ?: 0
-            cal.add(Calendar.DAY_OF_YEAR, 1)
-            DAY_HEADERS[idx] to mins
-        }
-    }
-    val maxVal = maxOf(dailyGoalMinutes, barData.maxOfOrNull { it.second } ?: 0, 1).toFloat()
-    val goalRatio = (dailyGoalMinutes.toFloat() / maxVal).coerceIn(0f, 1f)
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val goalLineColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.6f)
-    val primaryColor = MaterialTheme.colorScheme.primary
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, subtleCardBorderColor()),
-        shape = RoundedCornerShape(20.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(74.dp)
-            ) {
-                val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                val goalY = size.height * (1f - goalRatio)
-                drawLine(
-                    color = goalLineColor,
-                    start = Offset(0f, goalY),
-                    end = Offset(size.width, goalY),
-                    strokeWidth = 1.5.dp.toPx(),
-                    pathEffect = dash
-                )
-
-                val slotWidth = size.width / 7f
-                val barWidth = (slotWidth * 0.44f).coerceAtMost(24.dp.toPx())
-                val radius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-
-                barData.forEachIndexed { i, (_, mins) ->
-                    val x = slotWidth * i + (slotWidth - barWidth) / 2f
-                    // Track column
-                    drawRoundRect(
-                        color = trackColor,
-                        topLeft = Offset(x, 0f),
-                        size = Size(barWidth, size.height),
-                        cornerRadius = radius
-                    )
-                    if (mins > 0) {
-                        val frac = (mins.toFloat() / maxVal).coerceIn(0.08f, 1f)
-                        val barH = size.height * frac
-                        val topY = size.height - barH
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(OrangeGlowBright, primaryColor, OrangeGlowDeep),
-                                startY = topY,
-                                endY = size.height
-                            ),
-                            topLeft = Offset(x, topY),
-                            size = Size(barWidth, barH),
-                            cornerRadius = radius
-                        )
-                    }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                barData.forEach { (label, _) ->
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    }
-}
-
 private fun heatmapColor(
     minutes: Int,
-    goalMinutes: Int,
+    monthMaxMinutes: Int,
     emptyColor: Color
 ): Color {
     if (minutes <= 0) return emptyColor
-    val ratio = minutes.toFloat() / goalMinutes.coerceAtLeast(1).toFloat()
+    val ratio = minutes.toFloat() / monthMaxMinutes.coerceAtLeast(1).toFloat()
     return when {
-        ratio >= 1.0f -> HeatmapLevel4
-        ratio >= 0.65f -> HeatmapLevel3
-        ratio >= 0.35f -> HeatmapLevel2
+        ratio > 0.80f -> HeatmapLevel4
+        ratio > 0.55f -> HeatmapLevel3
+        ratio > 0.25f -> HeatmapLevel2
         else -> HeatmapLevel1
     }
 }

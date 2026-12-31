@@ -1,9 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -50,20 +47,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -86,8 +77,6 @@ import com.example.ui.theme.OrangeGlowDeep
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-
-private val WEEK_SHORT_LABELS = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
 
 @Composable
 fun TodayScreen(
@@ -114,22 +103,8 @@ fun TodayScreen(
     onGoToWorkouts: () -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val goalMinutes = dashboard.settings.dailyGoalMinutes.coerceAtLeast(1)
-    val progressFraction = (dashboard.todayMinutes.toFloat() / goalMinutes.toFloat()).coerceIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
-        targetValue = progressFraction,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 200f),
-        label = "goal_ring"
-    )
-    val goalMet = dashboard.todayMinutes >= goalMinutes
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
-    val ringColor = if (goalMet) secondaryColor else primaryColor
-    val trackColor = if (isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHigh
-
-    val plannedMinutes = remember(dashboard.todayWorkouts) {
-        dashboard.todayWorkouts.sumOf { it.durationMinutes }
-    }
     val todayDateBadge = remember {
         SimpleDateFormat("dd/MM", Locale.US).format(Calendar.getInstance().time)
     }
@@ -231,8 +206,8 @@ fun TodayScreen(
             }
         }
 
-        // Dramatic Hero Goal Card
-        item(key = "goal_card") {
+        // Today Recorded Duration Hero Card (no daily time goal)
+        item(key = "today_duration_card") {
             val heroBorder = if (isDark) OrangeBorderSubtleDark else OrangeBorderSubtleLight
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -285,22 +260,26 @@ fun TodayScreen(
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                Text(
+                                    text = "Thời gian tập hôm nay",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(
                                         text = "${dashboard.todayMinutes}",
                                         style = MetricMonoTextStyle.copy(
-                                            fontSize = MaterialTheme.typography.displaySmall.fontSize * 1.18f,
+                                            fontSize = MaterialTheme.typography.displaySmall.fontSize * 1.24f,
                                             lineHeight = MaterialTheme.typography.displaySmall.lineHeight * 1.1f
                                         ),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = " / ${goalMinutes}p",
+                                        text = " phút",
                                         style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontFeatureSettings = "tnum"
+                                            fontWeight = FontWeight.SemiBold
                                         ),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(bottom = 7.dp)
@@ -309,83 +288,32 @@ fun TodayScreen(
 
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     CompactMetricChip(
+                                        icon = Icons.Filled.CheckCircle,
+                                        value = "${dashboard.todaySessionsCount} buổi",
+                                        tint = secondaryColor
+                                    )
+                                    CompactMetricChip(
                                         icon = Icons.Filled.LocalFireDepartment,
                                         value = "${dashboard.todayCalories}",
                                         tint = primaryColor
-                                    )
-                                    CompactMetricChip(
-                                        icon = Icons.Outlined.Timer,
-                                        value = "${plannedMinutes}p",
-                                        tint = if (goalMet) secondaryColor else MaterialTheme.colorScheme.tertiary
                                     )
                                 }
                             }
 
                             Box(
-                                modifier = Modifier.size(106.dp),
+                                modifier = Modifier
+                                    .size(66.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f))
+                                    .border(1.dp, primaryColor.copy(alpha = 0.35f), RoundedCornerShape(22.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val strokeWidth = 10.dp.toPx()
-                                    val inset = strokeWidth / 2f + 4.dp.toPx()
-                                    val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-                                    val topLeft = Offset(inset, inset)
-
-                                    if (animatedProgress > 0.02f) {
-                                        drawArc(
-                                            color = ringColor.copy(alpha = if (isDark) 0.22f else 0.14f),
-                                            startAngle = -90f,
-                                            sweepAngle = 360f * animatedProgress,
-                                            useCenter = false,
-                                            topLeft = topLeft,
-                                            size = arcSize,
-                                            style = Stroke(width = strokeWidth + 8.dp.toPx(), cap = StrokeCap.Round)
-                                        )
-                                    }
-                                    drawArc(
-                                        color = trackColor,
-                                        startAngle = -90f,
-                                        sweepAngle = 360f,
-                                        useCenter = false,
-                                        topLeft = topLeft,
-                                        size = arcSize,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                                    )
-                                    drawArc(
-                                        brush = Brush.sweepGradient(
-                                            colors = if (goalMet) {
-                                                listOf(secondaryColor, secondaryColor.copy(alpha = 0.7f), secondaryColor)
-                                            } else {
-                                                listOf(primaryColor, OrangeGlowBright, OrangeGlowDeep, primaryColor)
-                                            }
-                                        ),
-                                        startAngle = -90f,
-                                        sweepAngle = 360f * animatedProgress,
-                                        useCenter = false,
-                                        topLeft = topLeft,
-                                        size = arcSize,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                                    )
-                                }
-
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    if (goalMet) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Check,
-                                            contentDescription = null,
-                                            tint = secondaryColor,
-                                            modifier = Modifier.size(28.dp)
-                                        )
-                                    } else {
-                                        Text(
-                                            text = "${(animatedProgress * 100).toInt()}%",
-                                            style = MetricMonoTextStyle.copy(
-                                                fontSize = MaterialTheme.typography.titleLarge.fontSize
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.Timer,
+                                    contentDescription = null,
+                                    tint = primaryColor,
+                                    modifier = Modifier.size(32.dp)
+                                )
                             }
                         }
 
@@ -430,14 +358,6 @@ fun TodayScreen(
                     }
                 }
             }
-        }
-
-        // Compact Weekly Rhythm Strip
-        item(key = "week_strip") {
-            WeeklyRhythmStrip(
-                minutesByDate = dashboard.minutesByDate,
-                dailyGoalMinutes = goalMinutes
-            )
         }
 
         // Section Header
@@ -585,227 +505,6 @@ fun TodayScreen(
                 editingWorkout = null
             }
         )
-    }
-}
-
-@Composable
-private fun WeeklyRhythmStrip(
-    minutesByDate: Map<String, Int>,
-    dailyGoalMinutes: Int
-) {
-    val weekDays = remember {
-        val cal = Calendar.getInstance()
-        val todayKey = String.format(
-            Locale.US,
-            "%04d-%02d-%02d",
-            cal.get(Calendar.YEAR),
-            cal.get(Calendar.MONTH) + 1,
-            cal.get(Calendar.DAY_OF_MONTH)
-        )
-        val dow = cal.get(Calendar.DAY_OF_WEEK)
-        val diffToMon = (dow + 5) % 7
-        cal.add(Calendar.DAY_OF_YEAR, -diffToMon)
-
-        (0..6).map { idx ->
-            val key = String.format(
-                Locale.US,
-                "%04d-%02d-%02d",
-                cal.get(Calendar.YEAR),
-                cal.get(Calendar.MONTH) + 1,
-                cal.get(Calendar.DAY_OF_MONTH)
-            )
-            val result = Triple(WEEK_SHORT_LABELS[idx], key, key == todayKey)
-            cal.add(Calendar.DAY_OF_YEAR, 1)
-            result
-        }
-    }
-
-    val safeGoal = dailyGoalMinutes.coerceAtLeast(1)
-    val dayMinutes = weekDays.map { (_, key, _) -> minutesByDate[key] ?: 0 }
-    val weeklyTotal = dayMinutes.sum()
-    val activeDays = dayMinutes.count { it > 0 }
-    val maxScale = maxOf(safeGoal, dayMinutes.maxOrNull() ?: 0, 10)
-    val goalLineRatio = (safeGoal.toFloat() / maxScale.toFloat()).coerceIn(0.15f, 1f)
-    val barMaxHeight = 108.dp
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val goalLineColor = primaryColor.copy(alpha = 0.32f)
-
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, subtleCardBorderColor()),
-        shape = RoundedCornerShape(22.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("today_weekly_chart")
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Compact icon-first header: weekly total minutes + active days + goal mark
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CompactMetricChip(
-                        icon = Icons.Outlined.Timer,
-                        value = "${weeklyTotal}p",
-                        tint = primaryColor
-                    )
-                    Text(
-                        text = "$activeDays/7",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Text(
-                    text = "${safeGoal}p",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = primaryColor.copy(alpha = 0.85f)
-                )
-            }
-
-            // Elongated 7-day duration bars with goal dashed line locked to bar track height
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                // Duration labels row
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    weekDays.forEachIndexed { idx, (_, _, isToday) ->
-                        val mins = dayMinutes[idx]
-                        val metGoal = mins >= safeGoal
-                        Text(
-                            text = if (mins > 0) "${mins}p" else "0p",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = if (mins > 0 || isToday) FontWeight.Bold else FontWeight.Medium,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = when {
-                                metGoal -> primaryColor
-                                mins > 0 -> MaterialTheme.colorScheme.onSurface
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                            },
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                // Exact-height bar layer with dashed goal guide line
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(barMaxHeight)
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val y = size.height * (1f - goalLineRatio)
-                        drawLine(
-                            color = goalLineColor,
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 1.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        weekDays.forEachIndexed { idx, (_, _, isToday) ->
-                            val mins = dayMinutes[idx]
-                            val heightFraction = if (mins > 0) {
-                                (mins.toFloat() / maxScale.toFloat()).coerceIn(0.14f, 1f)
-                            } else {
-                                0f
-                            }
-                            val metGoal = mins >= safeGoal
-
-                            Box(
-                                modifier = Modifier.weight(1f),
-                                contentAlignment = Alignment.BottomCenter
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(24.dp)
-                                        .height(barMaxHeight)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(
-                                            if (isToday) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                            else MaterialTheme.colorScheme.surfaceContainerHigh
-                                        )
-                                        .then(
-                                            if (isToday) Modifier.border(
-                                                1.dp,
-                                                primaryColor.copy(alpha = 0.75f),
-                                                RoundedCornerShape(10.dp)
-                                            ) else Modifier
-                                        ),
-                                    contentAlignment = Alignment.BottomCenter
-                                ) {
-                                    if (heightFraction > 0f) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(barMaxHeight * heightFraction)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(
-                                                    Brush.verticalGradient(
-                                                        colors = if (metGoal) {
-                                                            listOf(OrangeGlowBright, primaryColor, OrangeGlowDeep)
-                                                        } else {
-                                                            listOf(
-                                                                primaryColor.copy(alpha = 0.9f),
-                                                                primaryColor.copy(alpha = 0.58f)
-                                                            )
-                                                        }
-                                                    )
-                                                )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Weekday labels row
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    weekDays.forEach { (label, _, isToday) ->
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = if (isToday) primaryColor
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

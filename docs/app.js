@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p2.4";
+  const APP_VERSION = "p2.5";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -419,6 +419,7 @@
     const logsByDate = {};
     let todayMinutes = 0;
     let todayCalories = 0;
+    let todaySessionsCount = 0;
 
     for (const log of state.logs) {
       minutesByDate[log.dateKey] = (minutesByDate[log.dateKey] || 0) + log.durationMinutes;
@@ -426,6 +427,7 @@
       if (log.dateKey === todayKey) {
         todayMinutes += log.durationMinutes;
         todayCalories += log.caloriesBurned;
+        todaySessionsCount += 1;
       }
     }
 
@@ -452,7 +454,7 @@
       prevTime = t;
     }
 
-    return { todayKey, minutesByDate, logsByDate, todayMinutes, todayCalories, currentStreak, bestStreak };
+    return { todayKey, minutesByDate, logsByDate, todayMinutes, todayCalories, todaySessionsCount, currentStreak, bestStreak };
   }
 
   function createProgressSvg(fraction, radius, stroke, color) {
@@ -995,7 +997,10 @@
       const doneEx = session.items.filter(isExDone).length;
       const doneSets = session.items.reduce((acc, ex) => acc + ex.completedSets.filter(Boolean).length, 0);
       const totalSets = Math.max(1, session.items.reduce((acc, ex) => acc + ex.sets, 0));
-      const mins = Math.max(1, Math.ceil((session.totalElapsed >= 30 ? session.totalElapsed : session.items.reduce((a, b) => a + b.sets * b.workSeconds, 0)) / 60));
+      const elapsedSec = Math.max(1, Math.round(session.totalElapsed || 0));
+      const mins = Math.max(1, Math.min(360, Math.floor((elapsedSec + 30) / 60)));
+      const mm = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
+      const ss = String(elapsedSec % 60).padStart(2, "0");
       const cals = Math.max(5, Math.round(session.caloriesEstimate * Math.max(0.2, doneSets / totalSets)));
       state.logs.unshift({
         id: `log_${Date.now()}`,
@@ -1009,7 +1014,7 @@
       });
       saveState();
       playBeep(false);
-      showToast(`Đã lưu +${mins}p`);
+      showToast(`Đã lưu ${mm}:${ss} · +${mins}p`);
     }
     session = null;
     sessionOverlay.classList.add("hidden");
@@ -1225,50 +1230,7 @@
     sessionOverlay.appendChild(el("div", { class: "session-grid" }, [leftSplit, rightClockPane]));
   }
 
-  // Screens
-  function renderToday(snap) {
-    const goal = Math.max(1, state.settings.dailyGoalMinutes);
-    const pct = Math.min(1, snap.todayMinutes / goal);
-    const goalMet = snap.todayMinutes >= goal;
-    const todayList = state.workouts.filter((w) => w.inTodayPlan);
-    const plannedMin = todayList.reduce((a, b) => a + b.durationMinutes, 0);
-    const now = new Date();
-    const dateBadge = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}`;
-
-    screenRoot.appendChild(el("div", { class: "top-header" }, [
-      el("div", { class: "brand-group" }, [
-        el("div", { class: "brand-mark" }, [ICONS.bolt(22)]),
-        el("div", {}, [
-          el("h1", { class: "page-title", text: "Hôm nay" }),
-          el("div", { class: "page-sub mono", text: dateBadge })
-        ])
-      ]),
-      el("span", { class: "pill amber mono" }, [ICONS.flame(16), String(snap.currentStreak)])
-    ]));
-
-    screenRoot.appendChild(el("div", { class: "hero-card" }, [
-      el("div", { class: "hero-row" }, [
-        el("div", {}, [
-          el("div", { class: "hero-value" }, [
-            el("span", { class: "hero-big mono", text: String(snap.todayMinutes) }),
-            el("span", { class: "hero-unit mono", text: `/ ${goal}p` })
-          ]),
-          el("div", { class: "chip-row" }, [
-            el("span", { class: "metric-chip mono" }, [ICONS.flame(13), String(snap.todayCalories)]),
-            el("span", { class: `metric-chip mono ${goalMet ? "emerald" : "amber"}` }, [ICONS.timer(13), `${plannedMin}p`])
-          ])
-        ]),
-        el("div", { class: "ring-wrap" }, [
-          createProgressSvg(pct, 44, 10, goalMet ? "var(--emerald)" : "var(--orange)"),
-          el("div", { class: "ring-center mono", style: goalMet ? "color:var(--emerald)" : "" }, [
-            goalMet ? ICONS.check(28) : `${Math.round(pct * 100)}%`
-          ])
-        ])
-      ]),
-      el("button", { class: "btn-primary", onClick: startAllToday }, [ICONS.play(22), "Bắt đầu"])
-    ]));
-
-    // Elongated 7-day workout duration chart
+  function buildWeeklyDurationChart(snap) {
     const mon = new Date();
     const diff = (mon.getDay() + 6) % 7;
     mon.setDate(mon.getDate() - diff);
@@ -1285,45 +1247,74 @@
     }
     const weeklyTotal = weekEntries.reduce((sum, item) => sum + item.mins, 0);
     const activeDays = weekEntries.filter((item) => item.mins > 0).length;
-    const maxScale = Math.max(goal, ...weekEntries.map((item) => item.mins), 10);
-    const goalBottomPct = Math.min(100, Math.max(15, Math.round((goal / maxScale) * 100)));
+    const peakMinutes = Math.max(0, ...weekEntries.map((item) => item.mins));
+    const maxScale = Math.max(peakMinutes, 10);
 
     const weekCard = el("div", { class: "card week-card" });
     weekCard.appendChild(el("div", { class: "week-card-head" }, [
       el("div", { class: "week-card-meta" }, [
         el("span", { class: "metric-chip mono" }, [ICONS.timer(13), `${weeklyTotal}p`]),
-        el("span", { class: "week-days-count mono", text: `${activeDays}/7` })
+        el("span", { class: "week-days-count mono", text: `${activeDays}/7 ngày` })
       ]),
-      el("span", { class: "week-goal-mark mono", text: `${goal}p` })
+      el("span", { class: "week-peak-mark mono", text: peakMinutes > 0 ? `Đỉnh ${peakMinutes}p` : "Tuần này" })
     ]));
-
-    const chartWrap = el("div", { class: "week-chart-wrap" });
-    chartWrap.appendChild(el("div", {
-      class: "week-goal-line",
-      style: `bottom: calc(19px + (112px * ${goalBottomPct} / 100))`
-    }));
 
     const strip = el("div", { class: "week-strip" });
     weekEntries.forEach(({ label, mins, isToday }) => {
-      const metGoal = mins >= goal;
+      const isPeak = peakMinutes > 0 && mins === peakMinutes;
       const fillH = mins > 0 ? Math.max(14, Math.min(100, Math.round((mins / maxScale) * 100))) : 0;
       strip.appendChild(el("div", { class: "week-col" }, [
         el("span", {
-          class: `week-min mono ${metGoal ? "met" : mins > 0 ? "has" : ""}`,
+          class: `week-min mono ${isPeak ? "met" : mins > 0 ? "has" : ""}`,
           text: `${mins}p`
         }),
         el("div", { class: `week-track ${isToday ? "today" : ""}` }, [
           fillH > 0 ? el("div", {
-            class: `week-fill ${metGoal ? "met" : ""}`,
+            class: `week-fill ${isPeak || isToday ? "met" : ""}`,
             style: `height:${fillH}%`
           }) : null
         ]),
         el("span", { class: `week-lbl ${isToday ? "today" : ""}`, text: label })
       ]));
     });
-    chartWrap.appendChild(strip);
-    weekCard.appendChild(chartWrap);
-    screenRoot.appendChild(weekCard);
+    weekCard.appendChild(strip);
+    return weekCard;
+  }
+
+  // Screens
+  function renderToday(snap) {
+    const todayList = state.workouts.filter((w) => w.inTodayPlan);
+    const now = new Date();
+    const dateBadge = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+    screenRoot.appendChild(el("div", { class: "top-header" }, [
+      el("div", { class: "brand-group" }, [
+        el("div", { class: "brand-mark" }, [ICONS.bolt(22)]),
+        el("div", {}, [
+          el("h1", { class: "page-title", text: "Hôm nay" }),
+          el("div", { class: "page-sub mono", text: dateBadge })
+        ])
+      ]),
+      el("span", { class: "pill amber mono" }, [ICONS.flame(16), String(snap.currentStreak)])
+    ]));
+
+    screenRoot.appendChild(el("div", { class: "hero-card" }, [
+      el("div", { class: "hero-row" }, [
+        el("div", { style: "min-width:0;flex:1" }, [
+          el("div", { class: "hero-label", text: "Thời gian tập hôm nay" }),
+          el("div", { class: "hero-value" }, [
+            el("span", { class: "hero-big mono", text: String(snap.todayMinutes) }),
+            el("span", { class: "hero-unit", text: "phút" })
+          ]),
+          el("div", { class: "chip-row" }, [
+            el("span", { class: "metric-chip emerald mono" }, [ICONS.checkCircle(13), `${snap.todaySessionsCount} buổi`]),
+            el("span", { class: "metric-chip mono" }, [ICONS.flame(13), String(snap.todayCalories)])
+          ])
+        ]),
+        el("div", { class: "hero-timer-badge" }, [ICONS.timer(30)])
+      ]),
+      el("button", { class: "btn-primary", onClick: startAllToday }, [ICONS.play(22), "Bắt đầu"])
+    ]));
 
     screenRoot.appendChild(el("div", { class: "section-head" }, [
       el("div", { class: "section-head-left" }, [
@@ -1400,15 +1391,15 @@
     const firstDay = new Date(calYear, calMonth, 1);
     const leadBlanks = (firstDay.getDay() + 6) % 7;
     const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-    const goal = Math.max(1, state.settings.dailyGoalMinutes);
+    const monthMax = Math.max(0, ...monthEntries.map(([, m]) => m));
 
     const grid = el("div", { class: "heat-grid" });
     for (let i = 0; i < leadBlanks; i++) grid.appendChild(el("div", { class: "heat-cell blank" }));
     for (let d = 1; d <= daysInMonth; d++) {
       const k = `${prefix}-${String(d).padStart(2, "0")}`;
       const mins = snap.minutesByDate[k] || 0;
-      const ratio = mins / goal;
-      const lvl = mins <= 0 ? "" : ratio >= 1 ? "lvl-4" : ratio >= 0.65 ? "lvl-3" : ratio >= 0.35 ? "lvl-2" : "lvl-1";
+      const ratio = monthMax > 0 ? mins / monthMax : 0;
+      const lvl = mins <= 0 ? "" : ratio > 0.80 ? "lvl-4" : ratio > 0.55 ? "lvl-3" : ratio > 0.25 ? "lvl-2" : "lvl-1";
       grid.appendChild(el("button", {
         class: `heat-cell ${lvl} ${k === snap.todayKey ? "today" : ""} ${k === selectedDateKey ? "selected" : ""}`,
         onClick: () => { selectedDateKey = k; render(); },
@@ -1449,23 +1440,8 @@
       el("div", { class: "kpi-card" }, [el("div", { class: "icon-badge emerald" }, [ICONS.timer(17)]), el("span", { class: "kpi-val mono", text: `${monthMin}p` })])
     ]));
 
-    // 7-day bar chart
-    const mon = new Date();
-    mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
-    const weekVals = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(mon);
-      d.setDate(mon.getDate() + i);
-      return { lbl: WEEKDAYS[i], mins: snap.minutesByDate[dateKeyOf(d)] || 0 };
-    });
-    const maxV = Math.max(goal, ...weekVals.map((v) => v.mins), 1);
-    screenRoot.appendChild(el("div", { class: "card bar-chart" }, weekVals.map((v) =>
-      el("div", { class: "bar-slot" }, [
-        el("div", { class: "bar-track" }, [
-          v.mins > 0 ? el("div", { class: "bar-fill", style: `height:${Math.max(12, (v.mins / maxV) * 100)}%` }) : null
-        ]),
-        el("span", { class: "week-lbl", text: v.lbl })
-      ])
-    )));
+    // Unified 7-day weekly training duration chart
+    screenRoot.appendChild(buildWeeklyDurationChart(snap));
 
     const selLogs = snap.logsByDate[selectedDateKey] || [];
     const selMin = snap.minutesByDate[selectedDateKey] || 0;
@@ -1499,7 +1475,7 @@
     });
   }
 
-  function renderWorkouts() {
+  function renderWorkouts(snap) {
     const privateList = state.workouts.filter((w) => w.inPrivateLibrary);
     const libList = state.workouts.filter((w) => w.builtIn);
     const base = workoutsSegment === "private" ? privateList : libList;
@@ -1511,6 +1487,8 @@
       el("h1", { class: "page-title", text: "Bài tập" }),
       el("span", { class: "pill mono", text: String(shown.length) })
     ]));
+
+    screenRoot.appendChild(buildWeeklyDurationChart(snap));
 
     screenRoot.appendChild(el("div", { class: "segmented" }, [
       el("button", {
@@ -1859,7 +1837,7 @@
     const snap = statsSnapshot();
     if (currentTab === "today") renderToday(snap);
     else if (currentTab === "progress") renderProgress(snap);
-    else if (currentTab === "workouts") renderWorkouts();
+    else if (currentTab === "workouts") renderWorkouts(snap);
     else renderSettings();
   }
 

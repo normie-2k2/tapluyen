@@ -25,7 +25,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import kotlin.math.ceil
 
 enum class SessionPhase {
     WORK,
@@ -84,6 +83,7 @@ data class DashboardState(
     val logs: List<WorkoutLog>,
     val todayMinutes: Int,
     val todayCalories: Int,
+    val todaySessionsCount: Int,
     val currentStreak: Int,
     val bestStreak: Int,
     val minutesByDate: Map<String, Int>,
@@ -575,11 +575,9 @@ class FitnessViewModel(
         val completedSets = s.completedSetsTotal
         val totalSets = s.totalSetsCount.coerceAtLeast(1)
         val completedCount = completedExercises.coerceAtLeast(if (completedSets > 0) 1 else 1)
-        val totalMinutes = if (s.totalElapsedSeconds >= 30) {
-            ceil(s.totalElapsedSeconds / 60.0).toInt()
-        } else {
-            ceil(s.items.sumOf { it.sets * it.workSeconds } / 60.0).toInt()
-        }.coerceIn(1, 240)
+        val elapsedSeconds = s.totalElapsedSeconds.coerceAtLeast(1)
+        val totalMinutes = ((elapsedSeconds + 30) / 60).coerceIn(1, 360)
+        val timeLabel = String.format(Locale.US, "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60)
         val completionRatio = (completedSets.toFloat() / totalSets.toFloat()).coerceIn(0.2f, 1f)
         val cals = (s.totalCaloriesEstimate * completionRatio).toInt().coerceIn(5, 3000)
 
@@ -593,7 +591,7 @@ class FitnessViewModel(
                 dateKey = todayDateKey()
             )
             playBeep(short = false)
-            _toastEvents.tryEmit("Đã lưu +${totalMinutes}p")
+            _toastEvents.tryEmit("Đã lưu $timeLabel · +${totalMinutes}p")
         }
         _activeSession.value = null
     }
@@ -671,6 +669,7 @@ class FitnessViewModel(
         val logsByDate = mutableMapOf<String, MutableList<WorkoutLog>>()
         var todayMinutes = 0
         var todayCalories = 0
+        var todaySessionsCount = 0
 
         for (log in logs) {
             minutesByDate[log.dateKey] = (minutesByDate[log.dateKey] ?: 0) + log.durationMinutes
@@ -678,6 +677,7 @@ class FitnessViewModel(
             if (log.dateKey == todayKey) {
                 todayMinutes += log.durationMinutes
                 todayCalories += log.caloriesBurned
+                todaySessionsCount += 1
             }
         }
 
@@ -694,6 +694,7 @@ class FitnessViewModel(
             logs = logs,
             todayMinutes = todayMinutes,
             todayCalories = todayCalories,
+            todaySessionsCount = todaySessionsCount,
             currentStreak = currentStreak,
             bestStreak = bestStreak,
             minutesByDate = minutesByDate,

@@ -64,6 +64,7 @@ import com.example.data.WorkoutItem
 import com.example.data.formatRepsDistribution
 import com.example.ui.DashboardState
 import com.example.ui.components.CompactMetricChip
+import com.example.ui.components.WeeklyDurationChart
 import com.example.ui.components.WorkoutEditorSheet
 import com.example.ui.components.WorkoutSummarySheet
 import com.example.ui.components.WorkoutThumbnail
@@ -153,6 +154,15 @@ fun WorkoutsScreen(
                         )
                     }
                 }
+            }
+
+            // Weekly training duration chart (T2–CN)
+            item(key = "weekly_chart") {
+                WeeklyDurationChart(
+                    minutesByDate = dashboard.minutesByDate,
+                    barMaxHeight = 88.dp,
+                    tag = "workouts_weekly_chart"
+                )
             }
 
             // Pill Segmented Switcher
