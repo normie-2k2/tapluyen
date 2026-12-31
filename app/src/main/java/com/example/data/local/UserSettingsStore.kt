@@ -2,6 +2,7 @@ package com.example.data.local
 
 import android.content.Context
 import com.example.data.AppSettings
+import com.example.data.DefaultMuscleGroups
 import com.example.reminder.ReminderConfig
 import com.example.reminder.WorkoutReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,15 +61,44 @@ class UserSettingsStore(context: Context) {
         _settings.value = _settings.value.copy(apkDownloadUrl = trimmed)
     }
 
-    private fun readSettings(): AppSettings = AppSettings(
-        isDarkTheme = prefs.getBoolean(KEY_DARK_THEME, true),
-        dailyGoalMinutes = prefs.getInt(KEY_DAILY_GOAL, 20).coerceIn(5, 180),
-        defaultWorkSeconds = prefs.getInt(KEY_WORK_SECONDS, 45).coerceIn(15, 180),
-        defaultRestSeconds = prefs.getInt(KEY_REST_SECONDS, 15).coerceIn(5, 90),
-        soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
-        reminder = WorkoutReminderScheduler.loadLocalConfig(appContext),
-        apkDownloadUrl = prefs.getString(KEY_APK_URL, "").orEmpty()
-    )
+    fun addCustomMuscleGroup(name: String): Boolean {
+        val clean = name.trim().replace("\n", " ").replace("|", "").replace(",", " ").take(30).trim()
+        if (clean.isBlank()) return false
+        val existing = _settings.value.allMuscleGroups
+        if (existing.any { it.equals(clean, ignoreCase = true) }) return false
+        val updated = (_settings.value.customMuscleGroups + clean).distinct()
+        saveCustomMuscleGroups(updated)
+        return true
+    }
+
+    fun removeCustomMuscleGroup(name: String) {
+        if (DefaultMuscleGroups.items.any { it.equals(name, ignoreCase = true) }) return
+        val updated = _settings.value.customMuscleGroups.filterNot { it.equals(name, ignoreCase = true) }
+        saveCustomMuscleGroups(updated)
+    }
+
+    private fun saveCustomMuscleGroups(groups: List<String>) {
+        prefs.edit().putString(KEY_CUSTOM_MUSCLE_GROUPS, groups.joinToString("|")).apply()
+        _settings.value = _settings.value.copy(customMuscleGroups = groups)
+    }
+
+    private fun readSettings(): AppSettings {
+        val rawMuscles = prefs.getString(KEY_CUSTOM_MUSCLE_GROUPS, "").orEmpty()
+        val parsedMuscles = rawMuscles.split("|")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+        return AppSettings(
+            isDarkTheme = prefs.getBoolean(KEY_DARK_THEME, true),
+            dailyGoalMinutes = prefs.getInt(KEY_DAILY_GOAL, 20).coerceIn(5, 180),
+            defaultWorkSeconds = prefs.getInt(KEY_WORK_SECONDS, 45).coerceIn(15, 180),
+            defaultRestSeconds = prefs.getInt(KEY_REST_SECONDS, 15).coerceIn(5, 90),
+            soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
+            reminder = WorkoutReminderScheduler.loadLocalConfig(appContext),
+            apkDownloadUrl = prefs.getString(KEY_APK_URL, "").orEmpty(),
+            customMuscleGroups = parsedMuscles
+        )
+    }
 
     companion object {
         private const val PREFS_NAME = "nhiptap_settings_v2"
@@ -78,5 +108,6 @@ class UserSettingsStore(context: Context) {
         private const val KEY_REST_SECONDS = "default_rest_seconds"
         private const val KEY_SOUND_ENABLED = "sound_enabled"
         private const val KEY_APK_URL = "apk_download_url"
+        private const val KEY_CUSTOM_MUSCLE_GROUPS = "custom_muscle_groups"
     }
 }

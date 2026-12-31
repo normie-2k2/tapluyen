@@ -14,6 +14,18 @@ enum class WorkoutCategory(val labelVi: String) {
     }
 }
 
+object DefaultMuscleGroups {
+    val items: List<String> = listOf(
+        "Ngực",
+        "Lưng",
+        "Vai",
+        "Tay",
+        "Chân",
+        "Bụng",
+        "Mông"
+    )
+}
+
 data class WorkoutItem(
     val id: Long = 0L,
     val code: String = "",
@@ -22,8 +34,10 @@ data class WorkoutItem(
     val durationMinutes: Int,
     val calories: Int,
     val exercises: List<String>,
+    val sets: Int = 3,
     val workSeconds: Int = 45,
     val restSeconds: Int = 15,
+    val muscleGroups: List<String> = emptyList(),
     val imagePath: String? = null,
     val builtIn: Boolean = false,
     val inPrivateLibrary: Boolean = false,
@@ -49,5 +63,9 @@ data class AppSettings(
     val defaultRestSeconds: Int = 15,
     val soundEnabled: Boolean = true,
     val reminder: ReminderConfig = ReminderConfig(),
-    val apkDownloadUrl: String = ""
-)
+    val apkDownloadUrl: String = "",
+    val customMuscleGroups: List<String> = emptyList()
+) {
+    val allMuscleGroups: List<String>
+        get() = (DefaultMuscleGroups.items + customMuscleGroups).distinct()
+}

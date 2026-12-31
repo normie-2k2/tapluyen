@@ -30,6 +30,7 @@ data class SessionExercise(
     val id: String,
     val title: String,
     val category: WorkoutCategory,
+    val sets: Int = 3,
     val workSeconds: Int,
     val restSeconds: Int,
     val imagePath: String? = null,
@@ -117,35 +118,55 @@ class FitnessViewModel(
     }
 
     fun createOrUpdateWorkout(
-        existingId: Long = 0L,
+        existing: WorkoutItem? = null,
         title: String,
         category: WorkoutCategory,
         durationMinutes: Int,
         exercises: List<String>,
+        sets: Int,
         workSeconds: Int,
         restSeconds: Int,
+        muscleGroups: List<String>,
         imagePath: String?,
         addToToday: Boolean
     ) {
         viewModelScope.launch {
             val estimatedCalories = (durationMinutes * 8).coerceIn(10, 2500)
-            repository.saveCustomWorkout(
-                WorkoutItem(
-                    id = existingId,
+            val savedItem = if (existing != null) {
+                existing.copy(
                     title = title,
                     category = category,
                     durationMinutes = durationMinutes,
                     calories = estimatedCalories,
                     exercises = exercises,
+                    sets = sets,
                     workSeconds = workSeconds,
                     restSeconds = restSeconds,
+                    muscleGroups = muscleGroups,
+                    imagePath = imagePath,
+                    inTodayPlan = addToToday,
+                    inPrivateLibrary = if (addToToday) true else existing.inPrivateLibrary
+                )
+            } else {
+                WorkoutItem(
+                    id = 0L,
+                    title = title,
+                    category = category,
+                    durationMinutes = durationMinutes,
+                    calories = estimatedCalories,
+                    exercises = exercises,
+                    sets = sets,
+                    workSeconds = workSeconds,
+                    restSeconds = restSeconds,
+                    muscleGroups = muscleGroups,
                     imagePath = imagePath,
                     builtIn = false,
                     inPrivateLibrary = true,
                     inTodayPlan = addToToday
                 )
-            )
-            _toastEvents.tryEmit("Đã lưu bài tập")
+            }
+            repository.saveWorkout(savedItem)
+            _toastEvents.tryEmit(if (existing != null) "Đã cập nhật" else "Đã lưu bài tập")
         }
     }
 
@@ -194,17 +215,30 @@ class FitnessViewModel(
         _toastEvents.tryEmit("Đã lưu liên kết APK")
     }
 
+    fun addCustomMuscleGroup(name: String): Boolean {
+        val added = repository.addCustomMuscleGroup(name)
+        _toastEvents.tryEmit(if (added) "Đã thêm nhóm cơ" else "Nhóm cơ đã tồn tại")
+        return added
+    }
+
+    fun removeCustomMuscleGroup(name: String) {
+        repository.removeCustomMuscleGroup(name)
+        _toastEvents.tryEmit("Đã xóa nhóm cơ")
+    }
+
     // --- Active Landscape Workout Session ---
 
     fun startWorkoutPlan(workout: WorkoutItem) {
         val settings = dashboard.value.settings
-        val workSec = workout.workSeconds.takeIf { it >= 15 } ?: settings.defaultWorkSeconds
+        val workSec = workout.workSeconds.takeIf { it >= 10 } ?: settings.defaultWorkSeconds
         val restSec = workout.restSeconds.takeIf { it >= 5 } ?: settings.defaultRestSeconds
+        val totalSets = workout.sets.coerceIn(1, 20)
         val list = workout.exercises.ifEmpty { listOf(workout.title) }.mapIndexed { idx, name ->
             SessionExercise(
                 id = "${workout.id}_$idx",
                 title = name,
                 category = workout.category,
+                sets = totalSets,
                 workSeconds = workSec,
                 restSeconds = if (idx == workout.exercises.lastIndex) 0 else restSec,
                 imagePath = workout.imagePath,
@@ -238,6 +272,7 @@ class FitnessViewModel(
                 id = "today_${wk.id}_$idx",
                 title = wk.title,
                 category = wk.category,
+                sets = wk.sets.coerceIn(1, 20),
                 workSeconds = approxWork,
                 restSeconds = if (idx == todayList.lastIndex) 0 else settings.defaultRestSeconds,
                 imagePath = wk.imagePath,

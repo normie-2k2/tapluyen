@@ -15,8 +15,10 @@ data class WorkoutEntity(
     val durationMinutes: Int,
     val calories: Int,
     val exercisesSerialized: String,
+    val sets: Int = 3,
     val workSeconds: Int,
     val restSeconds: Int,
+    val muscleGroupsSerialized: String = "",
     val imagePath: String? = null,
     val builtIn: Boolean = false,
     val inPrivateLibrary: Boolean = false,
@@ -34,8 +36,13 @@ data class WorkoutEntity(
             .split("\n")
             .map { it.trim() }
             .filter { it.isNotBlank() },
+        sets = sets.coerceIn(1, 20),
         workSeconds = workSeconds,
         restSeconds = restSeconds,
+        muscleGroups = muscleGroupsSerialized
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotBlank() },
         imagePath = imagePath,
         builtIn = builtIn,
         inPrivateLibrary = inPrivateLibrary,
@@ -75,8 +82,10 @@ fun WorkoutItem.toEntity(): WorkoutEntity = WorkoutEntity(
     durationMinutes = durationMinutes,
     calories = calories,
     exercisesSerialized = exercises.joinToString("\n"),
+    sets = sets.coerceIn(1, 20),
     workSeconds = workSeconds,
     restSeconds = restSeconds,
+    muscleGroupsSerialized = muscleGroups.joinToString(","),
     imagePath = imagePath,
     builtIn = builtIn,
     inPrivateLibrary = inPrivateLibrary,

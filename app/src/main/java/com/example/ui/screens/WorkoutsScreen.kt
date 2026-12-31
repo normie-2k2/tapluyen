@@ -1,20 +1,15 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,45 +19,32 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,20 +53,18 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.WorkoutCategory
 import com.example.data.WorkoutItem
-import com.example.data.local.ImageStorageHelper
 import com.example.ui.DashboardState
 import com.example.ui.components.CompactMetricChip
+import com.example.ui.components.WorkoutEditorSheet
+import com.example.ui.components.WorkoutSummarySheet
 import com.example.ui.components.WorkoutThumbnail
 import com.example.ui.components.subtleCardBorderColor
 import com.example.ui.components.workoutCategoryAccent
@@ -92,10 +72,7 @@ import com.example.ui.components.workoutCategoryIcon
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.OrangeGlowBright
 import com.example.ui.theme.OrangeGlowDeep
-import kotlinx.coroutines.launch
-import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutsScreen(
     dashboard: DashboardState,
@@ -103,30 +80,45 @@ fun WorkoutsScreen(
     onToggleToday: (WorkoutItem) -> Unit,
     onStartWorkout: (WorkoutItem) -> Unit,
     onDeleteCustom: (Long) -> Unit,
-    onSaveCustomWorkout: (
+    onSaveWorkout: (
+        existing: WorkoutItem?,
         title: String,
         category: WorkoutCategory,
         durationMinutes: Int,
         exercises: List<String>,
+        sets: Int,
         workSeconds: Int,
         restSeconds: Int,
+        muscleGroups: List<String>,
         imagePath: String?,
         addToToday: Boolean
     ) -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    var selectedSegment by remember { mutableIntStateOf(0) } // 0 = Private, 1 = Built-in Library
+    var selectedSegment by remember { mutableIntStateOf(0) }
     var selectedCategoryFilter by remember { mutableStateOf<WorkoutCategory?>(null) }
-    var showCreateSheet by remember { mutableStateOf(false) }
+    var selectedMuscleFilter by remember { mutableStateOf<String?>(null) }
+
+    var summaryWorkoutId by remember { mutableStateOf<Long?>(null) }
+    var showEditorSheet by remember { mutableStateOf(false) }
+    var editingWorkout by remember { mutableStateOf<WorkoutItem?>(null) }
 
     val baseList = if (selectedSegment == 0) {
         dashboard.privateWorkouts
     } else {
         dashboard.builtInWorkouts
     }
-    val displayedList = remember(baseList, selectedCategoryFilter) {
-        if (selectedCategoryFilter == null) baseList
-        else baseList.filter { it.category == selectedCategoryFilter }
+    val displayedList = remember(baseList, selectedCategoryFilter, selectedMuscleFilter) {
+        baseList.filter { item ->
+            val matchCat = selectedCategoryFilter == null || item.category == selectedCategoryFilter
+            val matchMuscle = selectedMuscleFilter == null ||
+                item.muscleGroups.any { it.equals(selectedMuscleFilter, ignoreCase = true) }
+            matchCat && matchMuscle
+        }
+    }
+
+    val summaryWorkout = remember(summaryWorkoutId, dashboard.allWorkouts) {
+        summaryWorkoutId?.let { id -> dashboard.allWorkouts.firstOrNull { it.id == id } }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -164,7 +156,7 @@ fun WorkoutsScreen(
                 }
             }
 
-            // Sleek Pill Segmented Switcher
+            // Pill Segmented Switcher
             item(key = "segment") {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
@@ -198,13 +190,16 @@ fun WorkoutsScreen(
                 }
             }
 
-            // Compact Icon Category Filter Row
+            // Category icon filters + Muscle group quick chips
             item(key = "category_filter") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(key = "all") {
                         FilterChip(
-                            selected = selectedCategoryFilter == null,
-                            onClick = { selectedCategoryFilter = null },
+                            selected = selectedCategoryFilter == null && selectedMuscleFilter == null,
+                            onClick = {
+                                selectedCategoryFilter = null
+                                selectedMuscleFilter = null
+                            },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Filled.GridView,
@@ -243,6 +238,20 @@ fun WorkoutsScreen(
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
+                    items(dashboard.settings.allMuscleGroups, key = { "muscle_$it" }) { muscle ->
+                        FilterChip(
+                            selected = selectedMuscleFilter.equals(muscle, ignoreCase = true),
+                            onClick = {
+                                selectedMuscleFilter = if (selectedMuscleFilter.equals(muscle, ignoreCase = true)) null else muscle
+                            },
+                            label = { Text(muscle) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
                 }
             }
 
@@ -253,7 +262,10 @@ fun WorkoutsScreen(
                             .fillMaxWidth()
                             .padding(top = 8.dp)
                             .clip(RoundedCornerShape(20.dp))
-                            .clickable { showCreateSheet = true },
+                            .clickable {
+                                editingWorkout = null
+                                showEditorSheet = true
+                            },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, subtleCardBorderColor()),
                         shape = RoundedCornerShape(20.dp)
@@ -291,7 +303,7 @@ fun WorkoutsScreen(
                     if (selectedSegment == 0) {
                         PrivateWorkoutRow(
                             item = item,
-                            onPlay = { onStartWorkout(item) },
+                            onOpenSummary = { summaryWorkoutId = item.id },
                             onToggleToday = { onToggleToday(item) },
                             onDeleteOrRemove = {
                                 if (item.builtIn) onTogglePrivate(item) else onDeleteCustom(item.id)
@@ -300,6 +312,7 @@ fun WorkoutsScreen(
                     } else {
                         LibraryWorkoutRow(
                             item = item,
+                            onOpenSummary = { summaryWorkoutId = item.id },
                             onTogglePrivate = { onTogglePrivate(item) },
                             onPlay = { onStartWorkout(item) }
                         )
@@ -326,7 +339,10 @@ fun WorkoutsScreen(
                         colors = listOf(OrangeGlowBright, MaterialTheme.colorScheme.primary, OrangeGlowDeep)
                     )
                 )
-                .clickable { showCreateSheet = true }
+                .clickable {
+                    editingWorkout = null
+                    showEditorSheet = true
+                }
                 .testTag("fab_create_workout"),
             contentAlignment = Alignment.Center
         ) {
@@ -339,24 +355,43 @@ fun WorkoutsScreen(
         }
     }
 
-    if (showCreateSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showCreateSheet = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        ) {
-            CreateWorkoutSheetContent(
-                defaultWorkSeconds = dashboard.settings.defaultWorkSeconds,
-                defaultRestSeconds = dashboard.settings.defaultRestSeconds,
-                onSave = { title, cat, mins, ex, workS, restS, imgPath, addToday ->
-                    onSaveCustomWorkout(title, cat, mins, ex, workS, restS, imgPath, addToday)
-                    showCreateSheet = false
-                    selectedSegment = 0
-                }
-            )
-        }
+    // Floating Workout Summary Sheet (tap any workout -> summary + Edit + Start)
+    if (summaryWorkout != null) {
+        WorkoutSummarySheet(
+            workout = summaryWorkout,
+            onDismiss = { summaryWorkoutId = null },
+            onStart = {
+                summaryWorkoutId = null
+                onStartWorkout(summaryWorkout)
+            },
+            onEdit = {
+                editingWorkout = summaryWorkout
+                summaryWorkoutId = null
+                showEditorSheet = true
+            },
+            onToggleToday = { onToggleToday(summaryWorkout) },
+            onTogglePrivate = { onTogglePrivate(summaryWorkout) }
+        )
+    }
+
+    // Floating Create / Edit Workout Sheet
+    if (showEditorSheet) {
+        WorkoutEditorSheet(
+            existing = editingWorkout,
+            allMuscleGroups = dashboard.settings.allMuscleGroups,
+            defaultWorkSeconds = dashboard.settings.defaultWorkSeconds,
+            defaultRestSeconds = dashboard.settings.defaultRestSeconds,
+            onDismiss = {
+                showEditorSheet = false
+                editingWorkout = null
+            },
+            onSave = { existing, title, cat, mins, ex, sets, workS, restS, muscles, imgPath, addToday ->
+                onSaveWorkout(existing, title, cat, mins, ex, sets, workS, restS, muscles, imgPath, addToday)
+                showEditorSheet = false
+                editingWorkout = null
+                if (existing == null) selectedSegment = 0
+            }
+        )
     }
 }
 
@@ -399,7 +434,7 @@ private fun SegmentPillButton(
 @Composable
 private fun PrivateWorkoutRow(
     item: WorkoutItem,
-    onPlay: () -> Unit,
+    onOpenSummary: () -> Unit,
     onToggleToday: () -> Unit,
     onDeleteOrRemove: () -> Unit
 ) {
@@ -408,7 +443,7 @@ private fun PrivateWorkoutRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onPlay)
+            .clickable(onClick = onOpenSummary)
             .testTag("private_workout_${item.id}"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, subtleCardBorderColor()),
@@ -458,12 +493,14 @@ private fun PrivateWorkoutRow(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "${item.workSeconds}/${item.restSeconds}s · ×${item.exercises.size}",
+                        text = "${item.sets} hiệp · ${item.restSeconds}s",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -497,6 +534,7 @@ private fun PrivateWorkoutRow(
 @Composable
 private fun LibraryWorkoutRow(
     item: WorkoutItem,
+    onOpenSummary: () -> Unit,
     onTogglePrivate: () -> Unit,
     onPlay: () -> Unit
 ) {
@@ -505,7 +543,7 @@ private fun LibraryWorkoutRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onTogglePrivate)
+            .clickable(onClick = onOpenSummary)
             .testTag("library_workout_${item.id}"),
         colors = CardDefaults.cardColors(
             containerColor = if (item.inPrivateLibrary) {
@@ -564,9 +602,14 @@ private fun LibraryWorkoutRow(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "${item.category.labelVi} · ×${item.exercises.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "${item.sets} hiệp · ${item.restSeconds}s",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -599,410 +642,6 @@ private fun LibraryWorkoutRow(
                     modifier = Modifier.size(26.dp)
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun CreateWorkoutSheetContent(
-    defaultWorkSeconds: Int,
-    defaultRestSeconds: Int,
-    onSave: (
-        title: String,
-        category: WorkoutCategory,
-        durationMinutes: Int,
-        exercises: List<String>,
-        workSeconds: Int,
-        restSeconds: Int,
-        imagePath: String?,
-        addToToday: Boolean
-    ) -> Unit
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    var title by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(WorkoutCategory.FULL_BODY) }
-    var durationMinutes by remember { mutableIntStateOf(10) }
-    var workSeconds by remember { mutableIntStateOf(defaultWorkSeconds) }
-    var restSeconds by remember { mutableIntStateOf(defaultRestSeconds) }
-    var exercisesText by remember { mutableStateOf("Squat, Push-up, Plank") }
-    var pickedImagePath by remember { mutableStateOf<String?>(null) }
-    var addToToday by remember { mutableStateOf(true) }
-
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val savedPath = ImageStorageHelper.copyPickerImageToInternal(context, uri)
-                if (savedPath != null) {
-                    pickedImagePath = savedPath
-                }
-            }
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.workouts_create),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        // Photo Upload Picker Tile + Title
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            val file = pickedImagePath?.let { File(it) }
-            Box(
-                modifier = Modifier
-                    .size(76.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(
-                        width = 1.5.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(18.dp)
-                    )
-                    .clickable {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    }
-                    .testTag("pick_workout_photo_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                if (file != null && file.exists()) {
-                    AsyncImage(
-                        model = file,
-                        contentDescription = stringResource(R.string.workouts_pick_photo),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AddPhotoAlternate,
-                            contentDescription = stringResource(R.string.workouts_pick_photo),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.workouts_pick_photo),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = title,
-                onValueChange = { if (it.length <= 60) title = it },
-                label = { Text("Tên") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("create_workout_title_input")
-            )
-        }
-
-        // Category icon chips
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(WorkoutCategory.entries) { cat ->
-                FilterChip(
-                    selected = category == cat,
-                    onClick = { category = cat },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = workoutCategoryIcon(cat),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text(cat.labelVi) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(12.dp)
-                )
-            }
-        }
-
-        // Duration chips
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf(5, 10, 15, 20, 30).forEach { mins ->
-                FilterChip(
-                    selected = durationMinutes == mins,
-                    onClick = { durationMinutes = mins },
-                    label = {
-                        Text(
-                            "${mins}p",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = JetBrainsMonoFontFamily
-                            )
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // Tempo (Work / Rest seconds) chips inside creator sheet
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, subtleCardBorderColor()),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.HourglassTop,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "${workSeconds}s",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            )
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(30, 45, 60).forEach { sec ->
-                            val active = workSeconds == sec
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .height(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (active) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.surfaceContainerHigh
-                                    )
-                                    .clickable { workSeconds = sec }
-                                    .padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "${sec}s",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = if (active) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, subtleCardBorderColor()),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.SelfImprovement,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "${restSeconds}s",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            )
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(10, 15, 20).forEach { sec ->
-                            val active = restSeconds == sec
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .height(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (active) MaterialTheme.colorScheme.secondary
-                                        else MaterialTheme.colorScheme.surfaceContainerHigh
-                                    )
-                                    .clickable { restSeconds = sec }
-                                    .padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "${sec}s",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = if (active) MaterialTheme.colorScheme.onSecondary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Exercises input
-        OutlinedTextField(
-            value = exercisesText,
-            onValueChange = { exercisesText = it },
-            label = { Text("Động tác (,)") },
-            minLines = 2,
-            maxLines = 4,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("create_workout_exercises_input")
-        )
-
-        // Pin to Today toggle
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, subtleCardBorderColor()),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Bookmark,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.nav_today),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                }
-                Switch(
-                    checked = addToToday,
-                    onCheckedChange = { addToToday = it },
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-            }
-        }
-
-        // Gradient Save CTA Button
-        val canSave = title.isNotBlank()
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    if (canSave) {
-                        Brush.horizontalGradient(
-                            colors = listOf(OrangeGlowBright, MaterialTheme.colorScheme.primary, OrangeGlowDeep)
-                        )
-                    } else {
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.surfaceContainerHigh,
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            )
-                        )
-                    }
-                )
-                .clickable(enabled = canSave) {
-                    val parsed = exercisesText.split(",", "\n")
-                        .map { it.trim() }
-                        .filter { it.isNotBlank() }
-                    onSave(
-                        title.trim(),
-                        category,
-                        durationMinutes,
-                        parsed,
-                        workSeconds,
-                        restSeconds,
-                        pickedImagePath,
-                        addToToday
-                    )
-                }
-                .testTag("save_created_workout_button"),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = stringResource(R.string.common_save),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (canSave) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

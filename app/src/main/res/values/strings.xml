@@ -26,15 +26,21 @@
     <string name="workouts_private">Riêng tư</string>
     <string name="workouts_library">Kho sẵn</string>
     <string name="workouts_create">Tạo bài</string>
+    <string name="workouts_edit">Chỉnh sửa</string>
     <string name="workouts_pick_photo">Ảnh</string>
+    <string name="workouts_sets">Số hiệp</string>
+    <string name="workouts_rest">Nghỉ</string>
+    <string name="workouts_muscles">Nhóm cơ</string>
 
     <!-- Settings -->
     <string name="settings_title">Cài đặt</string>
     <string name="settings_theme">Giao diện</string>
     <string name="settings_goal">Mục tiêu</string>
+    <string name="settings_tempo">Nhịp tập &amp; nghỉ</string>
     <string name="settings_work_sec">Tập</string>
     <string name="settings_rest_sec">Nghỉ</string>
     <string name="settings_sound">Âm báo</string>
+    <string name="settings_muscles">Nhóm cơ</string>
     <string name="settings_reminder">Nhắc nhở</string>
     <string name="settings_apk">Tải APK</string>
     <string name="settings_version">Phiên bản</string>
@@ -50,4 +56,5 @@
     <string name="common_save">Lưu</string>
     <string name="common_cancel">Hủy</string>
     <string name="common_delete">Xóa</string>
+    <string name="common_add">Thêm</string>
 </resources>

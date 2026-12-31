@@ -239,6 +239,22 @@ private fun NhipTapRoot() {
                                             onStartAllToday = viewModel::startTodayCombinedSession,
                                             onStartWorkout = viewModel::startWorkoutPlan,
                                             onRemoveFromToday = viewModel::toggleTodayPlan,
+                                            onTogglePrivate = viewModel::togglePrivateLibrary,
+                                            onSaveWorkout = { existing, title, cat, mins, ex, sets, workS, restS, muscles, imgPath, addToday ->
+                                                viewModel.createOrUpdateWorkout(
+                                                    existing = existing,
+                                                    title = title,
+                                                    category = cat,
+                                                    durationMinutes = mins,
+                                                    exercises = ex,
+                                                    sets = sets,
+                                                    workSeconds = workS,
+                                                    restSeconds = restS,
+                                                    muscleGroups = muscles,
+                                                    imagePath = imgPath,
+                                                    addToToday = addToday
+                                                )
+                                            },
                                             onGoToWorkouts = { currentTab = MainTab.WORKOUTS }
                                         )
 
@@ -253,14 +269,17 @@ private fun NhipTapRoot() {
                                             onToggleToday = viewModel::toggleTodayPlan,
                                             onStartWorkout = viewModel::startWorkoutPlan,
                                             onDeleteCustom = viewModel::deleteCustomWorkout,
-                                            onSaveCustomWorkout = { title, cat, mins, ex, workS, restS, imgPath, addToday ->
+                                            onSaveWorkout = { existing, title, cat, mins, ex, sets, workS, restS, muscles, imgPath, addToday ->
                                                 viewModel.createOrUpdateWorkout(
+                                                    existing = existing,
                                                     title = title,
                                                     category = cat,
                                                     durationMinutes = mins,
                                                     exercises = ex,
+                                                    sets = sets,
                                                     workSeconds = workS,
                                                     restSeconds = restS,
+                                                    muscleGroups = muscles,
                                                     imagePath = imgPath,
                                                     addToToday = addToday
                                                 )
@@ -276,6 +295,8 @@ private fun NhipTapRoot() {
                                             onSetSoundEnabled = viewModel::setSoundEnabled,
                                             onUpdateReminder = viewModel::updateReminder,
                                             onUpdateApkUrl = viewModel::updateApkDownloadUrl,
+                                            onAddMuscleGroup = viewModel::addCustomMuscleGroup,
+                                            onRemoveMuscleGroup = viewModel::removeCustomMuscleGroup,
                                             onShowToast = { msg ->
                                                 scope.launch { snackbarHostState.showSnackbar(msg) }
                                             }

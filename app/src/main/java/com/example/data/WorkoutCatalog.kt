@@ -16,8 +16,10 @@ object WorkoutCatalog {
                 "Plank",
                 "Giãn lưng"
             ),
+            sets = 2,
             workSeconds = 40,
             restSeconds = 15,
+            muscleGroups = listOf("Vai", "Chân", "Bụng"),
             builtIn = true,
             inPrivateLibrary = true,
             inTodayPlan = true
@@ -36,8 +38,10 @@ object WorkoutCatalog {
                 "Jumping Jacks",
                 "Plank chạm vai"
             ),
+            sets = 3,
             workSeconds = 45,
             restSeconds = 15,
+            muscleGroups = listOf("Chân", "Bụng", "Vai"),
             builtIn = true,
             inPrivateLibrary = true,
             inTodayPlan = true
@@ -56,8 +60,10 @@ object WorkoutCatalog {
                 "Side Plank",
                 "Dead Bug"
             ),
+            sets = 3,
             workSeconds = 45,
             restSeconds = 15,
+            muscleGroups = listOf("Bụng"),
             builtIn = true,
             inPrivateLibrary = true,
             inTodayPlan = false
@@ -77,8 +83,10 @@ object WorkoutCatalog {
                 "Superman",
                 "Forearm Plank"
             ),
+            sets = 3,
             workSeconds = 45,
             restSeconds = 15,
+            muscleGroups = listOf("Ngực", "Chân", "Lưng", "Mông"),
             builtIn = true,
             inPrivateLibrary = false,
             inTodayPlan = false
@@ -97,8 +105,10 @@ object WorkoutCatalog {
                 "Jump Rope",
                 "Thả lỏng"
             ),
+            sets = 3,
             workSeconds = 45,
             restSeconds = 15,
+            muscleGroups = listOf("Chân", "Tay"),
             builtIn = true,
             inPrivateLibrary = false,
             inTodayPlan = false
@@ -116,8 +126,10 @@ object WorkoutCatalog {
                 "Shoulder Tap",
                 "Pike Push-up"
             ),
+            sets = 3,
             workSeconds = 40,
             restSeconds = 20,
+            muscleGroups = listOf("Ngực", "Vai", "Tay"),
             builtIn = true,
             inPrivateLibrary = false,
             inTodayPlan = false
@@ -135,8 +147,10 @@ object WorkoutCatalog {
                 "Calf Raise",
                 "Wall Sit"
             ),
+            sets = 4,
             workSeconds = 45,
             restSeconds = 15,
+            muscleGroups = listOf("Chân", "Mông"),
             builtIn = true,
             inPrivateLibrary = false,
             inTodayPlan = false
@@ -154,8 +168,10 @@ object WorkoutCatalog {
                 "Giãn gân kheo",
                 "Vặn mình"
             ),
+            sets = 2,
             workSeconds = 50,
             restSeconds = 10,
+            muscleGroups = listOf("Lưng", "Vai", "Chân"),
             builtIn = true,
             inPrivateLibrary = true,
             inTodayPlan = false

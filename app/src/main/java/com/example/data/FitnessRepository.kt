@@ -38,7 +38,7 @@ class FitnessRepository(
         dao.setInTodayPlan(workoutId, inToday)
     }
 
-    suspend fun saveCustomWorkout(item: WorkoutItem): Long {
+    suspend fun saveWorkout(item: WorkoutItem): Long {
         val safeTitle = item.title.trim().take(60)
         val safeExercises = item.exercises
             .map { it.trim().take(60) }
@@ -46,15 +46,25 @@ class FitnessRepository(
             .ifEmpty { listOf(safeTitle) }
         val duration = item.durationMinutes.coerceIn(1, 180)
         val calories = item.calories.coerceIn(1, 3000)
+        val safeSets = item.sets.coerceIn(1, 20)
+        val safeWork = item.workSeconds.coerceIn(10, 300)
+        val safeRest = item.restSeconds.coerceIn(5, 180)
+        val safeMuscles = item.muscleGroups
+            .map { it.trim().replace(",", " ").take(30) }
+            .filter { it.isNotBlank() }
+            .distinct()
         return dao.insertWorkout(
             item.copy(
                 code = item.code.ifBlank { "custom_${System.currentTimeMillis()}" },
                 title = safeTitle,
                 exercises = safeExercises,
+                sets = safeSets,
+                workSeconds = safeWork,
+                restSeconds = safeRest,
+                muscleGroups = safeMuscles,
                 durationMinutes = duration,
                 calories = calories,
-                builtIn = false,
-                inPrivateLibrary = true
+                inPrivateLibrary = if (item.inTodayPlan) true else item.inPrivateLibrary
             ).toEntity()
         )
     }
@@ -95,4 +105,6 @@ class FitnessRepository(
     fun setSoundEnabled(enabled: Boolean) = settingsStore.setSoundEnabled(enabled)
     fun updateReminder(config: ReminderConfig) = settingsStore.updateReminder(config)
     fun updateApkDownloadUrl(url: String) = settingsStore.updateApkDownloadUrl(url)
+    fun addCustomMuscleGroup(name: String): Boolean = settingsStore.addCustomMuscleGroup(name)
+    fun removeCustomMuscleGroup(name: String) = settingsStore.removeCustomMuscleGroup(name)
 }

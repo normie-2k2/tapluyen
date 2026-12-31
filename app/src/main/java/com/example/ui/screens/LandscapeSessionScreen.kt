@@ -647,7 +647,7 @@ private fun SessionChecklistRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${exercise.workSeconds}s",
+                    text = "${exercise.sets}×${exercise.workSeconds}s",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontFeatureSettings = "tnum"

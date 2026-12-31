@@ -42,7 +42,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -63,9 +65,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.WorkoutCategory
 import com.example.data.WorkoutItem
 import com.example.ui.DashboardState
 import com.example.ui.components.CompactMetricChip
+import com.example.ui.components.WorkoutEditorSheet
+import com.example.ui.components.WorkoutSummarySheet
 import com.example.ui.components.WorkoutThumbnail
 import com.example.ui.components.subtleCardBorderColor
 import com.example.ui.components.workoutCategoryAccent
@@ -87,6 +92,20 @@ fun TodayScreen(
     onStartAllToday: () -> Unit,
     onStartWorkout: (WorkoutItem) -> Unit,
     onRemoveFromToday: (WorkoutItem) -> Unit,
+    onTogglePrivate: (WorkoutItem) -> Unit,
+    onSaveWorkout: (
+        existing: WorkoutItem?,
+        title: String,
+        category: WorkoutCategory,
+        durationMinutes: Int,
+        exercises: List<String>,
+        sets: Int,
+        workSeconds: Int,
+        restSeconds: Int,
+        muscleGroups: List<String>,
+        imagePath: String?,
+        addToToday: Boolean
+    ) -> Unit,
     onGoToWorkouts: () -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -108,6 +127,12 @@ fun TodayScreen(
     }
     val todayDateBadge = remember {
         SimpleDateFormat("dd/MM", Locale.US).format(Calendar.getInstance().time)
+    }
+
+    var summaryWorkoutId by remember { mutableStateOf<Long?>(null) }
+    var editingWorkout by remember { mutableStateOf<WorkoutItem?>(null) }
+    val summaryWorkout = remember(summaryWorkoutId, dashboard.allWorkouts) {
+        summaryWorkoutId?.let { id -> dashboard.allWorkouts.firstOrNull { it.id == id } }
     }
 
     LazyColumn(
@@ -167,7 +192,6 @@ fun TodayScreen(
                     }
                 }
 
-                // Glowing Streak Badge
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                     border = BorderStroke(
@@ -202,7 +226,7 @@ fun TodayScreen(
             }
         }
 
-        // Dramatic Hero Goal Card with Atmospheric Artwork & Glowing Ring
+        // Dramatic Hero Goal Card
         item(key = "goal_card") {
             val heroBorder = if (isDark) OrangeBorderSubtleDark else OrangeBorderSubtleLight
             Surface(
@@ -213,7 +237,6 @@ fun TodayScreen(
                 shadowElevation = if (isDark) 8.dp else 4.dp
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    // Subtle bundled kinetic-orange wave artwork behind the dark scrim
                     Image(
                         painter = painterResource(R.drawable.img_workout_hero_1798185395977),
                         contentDescription = null,
@@ -222,7 +245,6 @@ fun TodayScreen(
                             .matchParentSize()
                             .alpha(if (isDark) 0.42f else 0.14f)
                     )
-                    // Atmospheric directional scrim preserving crisp contrast
                     Box(
                         modifier = Modifier
                             .matchParentSize()
@@ -291,7 +313,6 @@ fun TodayScreen(
                                 }
                             }
 
-                            // Precision Glowing Progress Ring
                             Box(
                                 modifier = Modifier.size(106.dp),
                                 contentAlignment = Alignment.Center
@@ -302,7 +323,6 @@ fun TodayScreen(
                                     val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                                     val topLeft = Offset(inset, inset)
 
-                                    // Ambient soft halo behind progress
                                     if (animatedProgress > 0.02f) {
                                         drawArc(
                                             color = ringColor.copy(alpha = if (isDark) 0.22f else 0.14f),
@@ -361,7 +381,6 @@ fun TodayScreen(
                             }
                         }
 
-                        // Kinetic Gradient Primary Start Button -> Landscape Workout Mode
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -405,7 +424,7 @@ fun TodayScreen(
             }
         }
 
-        // Compact Weekly Rhythm Strip (Mon–Sun dots, zero redundant prose)
+        // Compact Weekly Rhythm Strip
         item(key = "week_strip") {
             WeeklyRhythmStrip(
                 minutesByDate = dashboard.minutesByDate,
@@ -413,7 +432,7 @@ fun TodayScreen(
             )
         }
 
-        // Section Header (Icon + Title + Count Pill + Add Icon)
+        // Section Header
         item(key = "list_header") {
             Row(
                 modifier = Modifier
@@ -515,6 +534,7 @@ fun TodayScreen(
             items(dashboard.todayWorkouts, key = { it.id }) { item ->
                 TodayWorkoutRow(
                     item = item,
+                    onOpenSummary = { summaryWorkoutId = item.id },
                     onPlay = { onStartWorkout(item) },
                     onRemove = { onRemoveFromToday(item) }
                 )
@@ -524,6 +544,38 @@ fun TodayScreen(
         item(key = "spacer") {
             Spacer(modifier = Modifier.height(6.dp))
         }
+    }
+
+    if (summaryWorkout != null) {
+        WorkoutSummarySheet(
+            workout = summaryWorkout,
+            onDismiss = { summaryWorkoutId = null },
+            onStart = {
+                summaryWorkoutId = null
+                onStartWorkout(summaryWorkout)
+            },
+            onEdit = {
+                editingWorkout = summaryWorkout
+                summaryWorkoutId = null
+            },
+            onToggleToday = { onRemoveFromToday(summaryWorkout) },
+            onTogglePrivate = { onTogglePrivate(summaryWorkout) }
+        )
+    }
+
+    val editTarget = editingWorkout
+    if (editTarget != null) {
+        WorkoutEditorSheet(
+            existing = editTarget,
+            allMuscleGroups = dashboard.settings.allMuscleGroups,
+            defaultWorkSeconds = dashboard.settings.defaultWorkSeconds,
+            defaultRestSeconds = dashboard.settings.defaultRestSeconds,
+            onDismiss = { editingWorkout = null },
+            onSave = { existing, title, cat, mins, ex, sets, workS, restS, muscles, imgPath, addToday ->
+                onSaveWorkout(existing, title, cat, mins, ex, sets, workS, restS, muscles, imgPath, addToday)
+                editingWorkout = null
+            }
+        )
     }
 }
 
@@ -541,8 +593,7 @@ private fun WeeklyRhythmStrip(
             cal.get(Calendar.MONTH) + 1,
             cal.get(Calendar.DAY_OF_MONTH)
         )
-        // Shift to Monday of current week
-        val dow = cal.get(Calendar.DAY_OF_WEEK) // Sun=1..Sat=7
+        val dow = cal.get(Calendar.DAY_OF_WEEK)
         val diffToMon = (dow + 5) % 7
         cal.add(Calendar.DAY_OF_YEAR, -diffToMon)
 
@@ -632,6 +683,7 @@ private fun WeeklyRhythmStrip(
 @Composable
 private fun TodayWorkoutRow(
     item: WorkoutItem,
+    onOpenSummary: () -> Unit,
     onPlay: () -> Unit,
     onRemove: () -> Unit
 ) {
@@ -640,7 +692,7 @@ private fun TodayWorkoutRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onPlay)
+            .clickable(onClick = onOpenSummary)
             .testTag("today_workout_${item.id}"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, subtleCardBorderColor()),
@@ -653,7 +705,6 @@ private fun TodayWorkoutRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Subtle vertical category accent pill
             Box(
                 modifier = Modifier
                     .width(3.dp)
@@ -690,18 +741,15 @@ private fun TodayWorkoutRow(
                         value = "${item.durationMinutes}p",
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    CompactMetricChip(
-                        icon = Icons.Filled.LocalFireDepartment,
-                        value = "${item.calories}",
-                        tint = MaterialTheme.colorScheme.tertiary
-                    )
                     Text(
-                        text = "×${item.exercises.size}",
+                        text = "${item.sets} hiệp · ${item.restSeconds}s",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
