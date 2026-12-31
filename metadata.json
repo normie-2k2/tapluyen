@@ -1,0 +1,6 @@
+{
+  "name": "Nhịp Tập",
+  "description": "Ứng dụng tập luyện thể thao hằng ngày hiện đại, gọn gàng với theo dõi tiến độ và nhắc nhở tập luyện.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User daily fitness goal and workout reminder preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown in greetings."
+        },
+        "dailyGoalMinutes": {
+          "type": "integer",
+          "description": "Target workout duration per day in minutes (5 to 180)."
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether daily workout notifications are enabled."
+        },
+        "reminderHour": {
+          "type": "integer",
+          "description": "Reminder hour in 24h format (0 to 23)."
+        },
+        "reminderMinute": {
+          "type": "integer",
+          "description": "Reminder minute (0 to 59)."
+        },
+        "reminderDays": {
+          "type": "array",
+          "description": "List of ISO weekdays (1=Mon..7=Sun) when reminders fire."
+        },
+        "reminderMessage": {
+          "type": "string",
+          "description": "Motivational text displayed in reminder notifications."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "dailyGoalMinutes",
+        "reminderEnabled",
+        "reminderHour",
+        "reminderMinute",
+        "reminderDays",
+        "reminderMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed daily workout session logged by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching parent user document."
+        },
+        "workoutId": {
+          "type": "string",
+          "description": "Identifier of the workout plan or custom routine."
+        },
+        "workoutTitle": {
+          "type": "string",
+          "description": "Title of the completed workout."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["FULL_BODY", "CARDIO", "CORE", "STRETCH", "CUSTOM"],
+          "description": "Workout category identifier."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Actual minutes completed (1 to 240)."
+        },
+        "caloriesBurned": {
+          "type": "integer",
+          "description": "Estimated calories burned (0 to 3000)."
+        },
+        "completedExercises": {
+          "type": "integer",
+          "description": "Number of exercises completed in the session (1 to 50)."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Local calendar date key in YYYY-MM-DD format."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional short note about the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when logged."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when updated."
+        }
+      },
+      "required": [
+        "userId",
+        "workoutId",
+        "workoutTitle",
+        "category",
+        "durationMinutes",
+        "caloriesBurned",
+        "completedExercises",
+        "dateKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomWorkout": {
+      "title": "CustomWorkout",
+      "description": "User-authored custom daily workout routine.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching parent user document."
+        },
+        "title": {
+          "type": "string",
+          "description": "Routine title."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["FULL_BODY", "CARDIO", "CORE", "STRETCH", "CUSTOM"],
+          "description": "Workout category identifier."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Estimated total duration in minutes (1 to 120)."
+        },
+        "estimatedCalories": {
+          "type": "integer",
+          "description": "Estimated calories burned (1 to 2000)."
+        },
+        "exerciseNames": {
+          "type": "array",
+          "description": "Ordered list of 1 to 20 exercise names."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "durationMinutes",
+        "estimatedCalories",
+        "exerciseNames",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user fitness profile, daily minute goal, and reminder configuration."
+    },
+    "/users/{userId}/workout_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/WorkoutLog"
+      },
+      "description": "User's completed workout history for streak and weekly progress tracking."
+    },
+    "/users/{userId}/custom_workouts/{workoutId}": {
+      "schema": {
+        "$ref": "#/entities/CustomWorkout"
+      },
+      "description": "User's custom workout routines."
+    }
+  }
+}
