@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p2.3";
+  const APP_VERSION = "p2.4";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -1879,6 +1879,49 @@
 
   document.addEventListener("gesturestart", (e) => {
     e.preventDefault();
+  });
+
+  function syncViewportHeight() {
+    const isStandalone = window.navigator.standalone === true
+      || (window.matchMedia && (
+        window.matchMedia("(display-mode: standalone)").matches
+        || window.matchMedia("(display-mode: fullscreen)").matches
+      ));
+    document.documentElement.classList.toggle("pwa-standalone", isStandalone);
+
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    if (isStandalone && isIOS && window.screen) {
+      const isLandscape = window.matchMedia
+        ? window.matchMedia("(orientation: landscape)").matches
+        : window.innerWidth > window.innerHeight;
+      const expectedW = isLandscape
+        ? Math.max(window.screen.width, window.screen.height)
+        : Math.min(window.screen.width, window.screen.height);
+      const expectedH = isLandscape
+        ? Math.min(window.screen.width, window.screen.height)
+        : Math.max(window.screen.width, window.screen.height);
+
+      if (Math.abs(window.innerWidth - expectedW) <= 4 && expectedH > 0) {
+        document.documentElement.style.setProperty("--app-height", `${expectedH}px`);
+      } else {
+        document.documentElement.style.removeProperty("--app-height");
+      }
+    } else {
+      document.documentElement.style.removeProperty("--app-height");
+    }
+  }
+
+  syncViewportHeight();
+  window.addEventListener("resize", syncViewportHeight);
+  window.addEventListener("orientationchange", () => setTimeout(syncViewportHeight, 80));
+  window.addEventListener("pageshow", syncViewportHeight);
+  window.addEventListener("focusout", () => {
+    setTimeout(() => {
+      window.scrollTo(0, 0);
+      syncViewportHeight();
+    }, 80);
   });
 
   if ("serviceWorker" in navigator) {

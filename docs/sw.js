@@ -1,4 +1,4 @@
-const CACHE_NAME = "nhiptap-web-p2.3";
+const CACHE_NAME = "nhiptap-web-p2.4";
 const ASSETS = [
   "./",
   "./index.html",
@@ -25,15 +25,14 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((resp) => {
-        if (resp && resp.ok && resp.type === "basic") {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return resp;
-      }).catch(() => caches.match("./index.html"));
-    })
+    fetch(event.request).then((resp) => {
+      if (resp && resp.ok && resp.type === "basic") {
+        const clone = resp.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+      }
+      return resp;
+    }).catch(() =>
+      caches.match(event.request).then((cached) => cached || caches.match("./index.html"))
+    )
   );
 });
