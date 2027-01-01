@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppSettings
@@ -10,7 +11,9 @@ import com.example.data.WorkoutCategory
 import com.example.data.WorkoutItem
 import com.example.data.WorkoutLog
 import com.example.data.distributeRepsPerSet
+import com.example.data.local.PrivateWorkoutBackup
 import com.example.reminder.ReminderConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -201,6 +205,76 @@ class FitnessViewModel(
             if (next != item.totalReps) {
                 repository.saveWorkout(item.copy(totalReps = next))
             }
+        }
+    }
+
+    fun importPrivateWorkouts(context: Context, rawJson: String) {
+        viewModelScope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                runCatching { PrivateWorkoutBackup.parseFromJson(context, rawJson) }.getOrDefault(emptyList())
+            }
+            if (parsed.isEmpty()) {
+                _toastEvents.tryEmit("Tệp không có bài tập hợp lệ")
+                return@launch
+            }
+            val existingAll = dashboard.value.allWorkouts
+            val byCode = existingAll.associateBy { it.code }
+            val byTitle = existingAll.associateBy { it.title.trim().lowercase(Locale.ROOT) }
+            val todayIds = dashboard.value.todayWorkouts.map { it.id }.toMutableList()
+            var importedCount = 0
+
+            parsed.forEach { incoming ->
+                val matched = byCode[incoming.code]
+                    ?: byTitle[incoming.title.trim().lowercase(Locale.ROOT)]
+                val target = if (matched != null) {
+                    matched.copy(
+                        title = incoming.title,
+                        category = incoming.category,
+                        durationMinutes = incoming.durationMinutes,
+                        calories = incoming.calories,
+                        sets = incoming.sets,
+                        totalReps = incoming.totalReps,
+                        workSeconds = incoming.workSeconds,
+                        restSeconds = incoming.restSeconds,
+                        betweenWorkoutRestSeconds = incoming.betweenWorkoutRestSeconds,
+                        muscleGroups = incoming.muscleGroups,
+                        exercises = incoming.exercises,
+                        imagePath = incoming.imagePath ?: matched.imagePath,
+                        inPrivateLibrary = true,
+                        inTodayPlan = matched.inTodayPlan || incoming.inTodayPlan
+                    )
+                } else {
+                    WorkoutItem(
+                        id = 0L,
+                        code = incoming.code.ifBlank { "custom_${System.currentTimeMillis()}_$importedCount" },
+                        title = incoming.title,
+                        category = incoming.category,
+                        durationMinutes = incoming.durationMinutes,
+                        calories = incoming.calories,
+                        sets = incoming.sets,
+                        totalReps = incoming.totalReps,
+                        workSeconds = incoming.workSeconds,
+                        restSeconds = incoming.restSeconds,
+                        betweenWorkoutRestSeconds = incoming.betweenWorkoutRestSeconds,
+                        muscleGroups = incoming.muscleGroups,
+                        exercises = incoming.exercises,
+                        imagePath = incoming.imagePath,
+                        builtIn = false,
+                        inPrivateLibrary = true,
+                        inTodayPlan = incoming.inTodayPlan
+                    )
+                }
+                val savedId = repository.saveWorkout(target)
+                val finalId = if (matched != null) matched.id else savedId
+                if (target.inTodayPlan && finalId > 0L && finalId !in todayIds) {
+                    todayIds.add(finalId)
+                }
+                importedCount++
+            }
+            if (todayIds.isNotEmpty()) {
+                repository.setDayPlan(todayDateKey(), todayIds)
+            }
+            _toastEvents.tryEmit("Đã nhập $importedCount bài tập vào kho riêng")
         }
     }
 

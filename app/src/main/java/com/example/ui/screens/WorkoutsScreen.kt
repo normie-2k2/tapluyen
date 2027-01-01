@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -40,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,6 +66,7 @@ import com.example.data.WorkoutItem
 import com.example.data.formatRepsDistribution
 import com.example.ui.DashboardState
 import com.example.ui.components.CompactMetricChip
+import com.example.ui.components.PrivateWorkoutExportSheet
 import com.example.ui.components.WorkoutEditorSheet
 import com.example.ui.components.WorkoutSummarySheet
 import com.example.ui.components.WorkoutThumbnail
@@ -80,6 +83,8 @@ fun WorkoutsScreen(
     onToggleToday: (WorkoutItem) -> Unit,
     onStartWorkout: (WorkoutItem) -> Unit,
     onDeleteCustom: (Long) -> Unit,
+    onImportPrivateJson: (String) -> Unit,
+    onShowToast: (String) -> Unit,
     onSaveWorkout: (
         existing: WorkoutItem?,
         title: String,
@@ -102,6 +107,7 @@ fun WorkoutsScreen(
 
     var summaryWorkoutId by remember { mutableStateOf<Long?>(null) }
     var showEditorSheet by remember { mutableStateOf(false) }
+    var showExportSheet by remember { mutableStateOf(false) }
     var editingWorkout by remember { mutableStateOf<WorkoutItem?>(null) }
 
     val baseList = if (selectedSegment == 0) {
@@ -137,20 +143,55 @@ fun WorkoutsScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(50)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "${displayedList.size}",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                        )
+                        if (selectedSegment == 0) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, subtleCardBorderColor()),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { showExportSheet = true }
+                                    .testTag("workouts_export_private_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.IosShare,
+                                        contentDescription = "Xuất bài tập riêng tư",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Xuất",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "${displayedList.size}",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -366,6 +407,15 @@ fun WorkoutsScreen(
                 editingWorkout = null
                 if (existing == null) selectedSegment = 0
             }
+        )
+    }
+
+    if (showExportSheet) {
+        PrivateWorkoutExportSheet(
+            privateWorkouts = dashboard.privateWorkouts,
+            onImportJson = onImportPrivateJson,
+            onShowToast = onShowToast,
+            onDismiss = { showExportSheet = false }
         )
     }
 }

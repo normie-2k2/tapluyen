@@ -1,4 +1,4 @@
-const CACHE_NAME = "nhiptap-web-p2.9";
+const CACHE_NAME = "nhiptap-web-p3.0";
 const ASSETS = [
   "./",
   "./index.html",

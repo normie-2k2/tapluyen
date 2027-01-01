@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p2.9";
+  const APP_VERSION = "p3.0";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -400,6 +400,9 @@
     grid: (s = 18) => svgIcon([{ tag: "rect", x: 3, y: 3, width: 7, height: 7, rx: 1.5 }, { tag: "rect", x: 14, y: 3, width: 7, height: 7, rx: 1.5 }, { tag: "rect", x: 3, y: 14, width: 7, height: 7, rx: 1.5 }, { tag: "rect", x: 14, y: 14, width: 7, height: 7, rx: 1.5 }], s),
     bell: (s = 19) => svgIcon([{ d: "M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" }], s),
     download: (s = 19) => svgIcon([{ d: "M12 3v12m0 0l-5-5m5 5l5-5M4 20h16" }], s),
+    upload: (s = 19) => svgIcon([{ d: "M12 15V3m0 0l-5 5m5-5l5 5M4 20h16" }], s),
+    share: (s = 18) => svgIcon([{ tag: "circle", cx: 18, cy: 5, r: 3 }, { tag: "circle", cx: 6, cy: 12, r: 3 }, { tag: "circle", cx: 18, cy: 19, r: 3 }, { d: "M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" }], s),
+    copy: (s = 18) => svgIcon([{ tag: "rect", x: 9, y: 9, width: 13, height: 13, rx: 2 }, { d: "M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" }], s),
     info: (s = 19) => svgIcon([{ tag: "circle", cx: 12, cy: 12, r: 9 }, { d: "M12 16v-4M12 8h.01" }], s),
     circle: (s = 22) => svgIcon([{ tag: "circle", cx: 12, cy: 12, r: 9 }], s),
     checkCircle: (s = 22) => svgIcon([{ tag: "circle", cx: 12, cy: 12, r: 9 }, { d: "M8.5 12.5l2.5 2.5 4.5-5" }], s)
@@ -1085,6 +1088,288 @@
     });
   }
 
+  function buildPrivateWorkoutsExportJson() {
+    const privateList = state.workouts.filter((w) => w.inPrivateLibrary);
+    const payload = {
+      app: "NhipTap",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      workouts: privateList.map((wk) => ({
+        code: wk.id,
+        title: wk.title,
+        category: wk.category,
+        durationMinutes: wk.durationMinutes,
+        calories: wk.calories,
+        sets: wk.sets,
+        totalReps: wk.totalReps,
+        workSeconds: wk.workSeconds,
+        restSeconds: wk.restSeconds,
+        betweenWorkoutRestSeconds: wk.betweenWorkoutRestSeconds,
+        muscleGroups: Array.isArray(wk.muscleGroups) ? [...wk.muscleGroups] : [],
+        exercises: Array.isArray(wk.exercises) ? [...wk.exercises] : [wk.title],
+        inTodayPlan: Boolean(wk.inTodayPlan),
+        ...(wk.imageData ? { imageBase64: wk.imageData } : {})
+      }))
+    };
+    return {
+      count: privateList.length,
+      json: JSON.stringify(payload, null, 2),
+      fileName: `nhiptap-kho-rieng-${dateKeyOf(new Date()).replace(/-/g, "")}.json`
+    };
+  }
+
+  function importPrivateWorkoutsFromJson(rawJson) {
+    try {
+      const trimmed = String(rawJson || "").trim();
+      if (!trimmed) { showToast("Dữ liệu trống"); return false; }
+      const parsed = JSON.parse(trimmed);
+      const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.workouts) ? parsed.workouts : null);
+      if (!list || !list.length) { showToast("Tệp không có bài tập hợp lệ"); return false; }
+
+      const validCats = new Set(CATEGORIES.map((c) => c.key));
+      let imported = 0;
+      const cap = Math.min(list.length, 200);
+      for (let i = 0; i < cap; i++) {
+        const item = list[i];
+        if (!item || typeof item !== "object") continue;
+        const cleanTitle = String(item.title || "").trim().slice(0, 60);
+        if (!cleanTitle) continue;
+
+        const code = String(item.code || "").trim().slice(0, 80);
+        const cat = validCats.has(String(item.category || "").toUpperCase())
+          ? String(item.category).toUpperCase()
+          : "FULL_BODY";
+        const sets = Math.max(1, Math.min(20, Number(item.sets) || 3));
+        const totalReps = Math.max(1, Math.min(2000, Number(item.totalReps) || ((Number(item.reps) || 12) * sets)));
+        const workSeconds = Math.max(10, Math.min(300, Number(item.workSeconds) || state.settings.defaultWorkSeconds));
+        const restSeconds = Math.max(5, Math.min(180, Number(item.restSeconds) || state.settings.defaultRestSeconds));
+        const betweenWorkoutRestSeconds = Math.max(10, Math.min(300, Number(item.betweenWorkoutRestSeconds) || 60));
+        const durationMinutes = Math.max(1, Math.min(180, Number(item.durationMinutes) || 10));
+        const calories = Math.max(1, Math.min(3000, Number(item.calories) || durationMinutes * 8));
+        const muscleGroups = Array.isArray(item.muscleGroups)
+          ? Array.from(new Set(item.muscleGroups.map((m) => String(m || "").trim().slice(0, 30)).filter(Boolean))).slice(0, 20)
+          : [];
+        const exercises = Array.isArray(item.exercises) && item.exercises.length
+          ? item.exercises.map((e) => String(e || "").trim().slice(0, 60)).filter(Boolean).slice(0, 50)
+          : [cleanTitle];
+        const rawImg = typeof item.imageBase64 === "string" ? item.imageBase64
+          : (typeof item.imageData === "string" ? item.imageData : null);
+        const safeImg = rawImg && rawImg.startsWith("data:image/") && rawImg.length < 3_000_000 ? rawImg : null;
+
+        const existing = state.workouts.find((w) =>
+          (code && w.id === code) || w.title.trim().toLowerCase() === cleanTitle.toLowerCase()
+        );
+        if (existing) {
+          Object.assign(existing, {
+            title: cleanTitle,
+            category: cat,
+            durationMinutes,
+            calories,
+            sets,
+            totalReps,
+            workSeconds,
+            restSeconds,
+            betweenWorkoutRestSeconds,
+            muscleGroups,
+            exercises: exercises.length ? exercises : [cleanTitle],
+            imageData: safeImg || existing.imageData,
+            inPrivateLibrary: true,
+            inTodayPlan: existing.inTodayPlan || Boolean(item.inTodayPlan)
+          });
+        } else {
+          state.workouts.unshift(normalizeWorkout({
+            id: code && !state.workouts.some((w) => w.id === code) ? code : `custom_${Date.now()}_${i}`,
+            title: cleanTitle,
+            category: cat,
+            durationMinutes,
+            calories,
+            sets,
+            totalReps,
+            workSeconds,
+            restSeconds,
+            betweenWorkoutRestSeconds,
+            muscleGroups,
+            exercises: exercises.length ? exercises : [cleanTitle],
+            imageData: safeImg,
+            builtIn: false,
+            inPrivateLibrary: true,
+            inTodayPlan: Boolean(item.inTodayPlan)
+          }));
+        }
+        imported++;
+      }
+
+      if (!imported) { showToast("Tệp không có bài tập hợp lệ"); return false; }
+      syncTodayPlanToCalendar();
+      saveState();
+      render();
+      showToast(`Đã nhập ${imported} bài vào kho riêng`);
+      return true;
+    } catch {
+      showToast("Tệp JSON không hợp lệ");
+      return false;
+    }
+  }
+
+  async function copyTextSafe(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function openPrivateExportSheet() {
+    openSheet((body) => {
+      const { count, json, fileName } = buildPrivateWorkoutsExportJson();
+      let pasteDraft = "";
+      let showPasteBox = false;
+
+      const paint = () => {
+        body.innerHTML = "";
+        body.appendChild(el("div", { class: "day-sheet-head" }, [
+          el("div", { class: "day-sheet-title-wrap" }, [
+            el("h3", { style: "margin:0;font-size:20px;font-weight:800", text: "Xuất bài tập riêng tư" }),
+            el("div", { class: "day-sheet-sub mono", text: `${count} bài trong kho riêng · định dạng JSON` })
+          ]),
+          el("button", {
+            class: "icon-btn soft",
+            style: "width:40px;height:40px;min-width:40px",
+            "aria-label": "Đóng",
+            onClick: () => closeSheet()
+          }, [ICONS.close(18)])
+        ]));
+
+        body.appendChild(el("button", {
+          type: "button",
+          class: "btn-primary",
+          disabled: count === 0,
+          style: count === 0 ? "opacity:0.45;pointer-events:none" : "",
+          onClick: () => {
+            const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(`Đã xuất ${count} bài tập riêng tư`);
+            closeSheet();
+          }
+        }, [ICONS.download(19), `Tải tệp JSON (${count} bài)`]));
+
+        body.appendChild(el("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:10px" }, [
+          el("button", {
+            type: "button",
+            class: "btn-outline",
+            disabled: count === 0,
+            style: count === 0 ? "opacity:0.45;pointer-events:none" : "",
+            onClick: async () => {
+              if (navigator.share) {
+                try {
+                  const file = new File([json], fileName, { type: "application/json" });
+                  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ title: "Kho bài tập riêng tư", files: [file] });
+                    return;
+                  }
+                  await navigator.share({ title: "Kho bài tập riêng tư", text: json });
+                  return;
+                } catch {}
+              }
+              const ok = await copyTextSafe(json);
+              showToast(ok ? "Đã sao chép JSON kho riêng" : "Không thể chia sẻ");
+            }
+          }, [ICONS.share(17), "Chia sẻ"]),
+          el("button", {
+            type: "button",
+            class: "btn-outline",
+            disabled: count === 0,
+            style: count === 0 ? "opacity:0.45;pointer-events:none" : "",
+            onClick: async () => {
+              const ok = await copyTextSafe(json);
+              showToast(ok ? "Đã sao chép JSON kho riêng" : "Không sao chép được");
+            }
+          }, [ICONS.copy(17), "Sao chép"])
+        ]));
+
+        body.appendChild(el("div", { style: "height:1px;background:var(--border);margin:2px 0" }));
+        body.appendChild(el("div", { class: "day-sheet-section-title", text: "Nhập lại kho riêng" }));
+
+        const fileInput = el("input", { type: "file", accept: ".json,application/json,text/plain", style: "display:none" });
+        fileInput.addEventListener("change", () => {
+          const f = fileInput.files?.[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (importPrivateWorkoutsFromJson(reader.result)) closeSheet();
+          };
+          reader.readAsText(f);
+        });
+        body.appendChild(fileInput);
+
+        body.appendChild(el("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:10px" }, [
+          el("button", {
+            type: "button",
+            class: "btn-outline",
+            onClick: () => fileInput.click()
+          }, [ICONS.upload(17), "Chọn tệp"]),
+          el("button", {
+            type: "button",
+            class: "btn-outline",
+            onClick: () => {
+              showPasteBox = !showPasteBox;
+              paint();
+            }
+          }, [ICONS.copy(17), "Dán JSON"])
+        ]));
+
+        if (showPasteBox) {
+          const ta = el("textarea", {
+            class: "textarea mono",
+            rows: 4,
+            placeholder: "Dán nội dung JSON kho riêng vào đây...",
+            style: "font-size:13px;resize:vertical",
+            onInput: (e) => { pasteDraft = e.target.value; }
+          });
+          ta.value = pasteDraft;
+          body.appendChild(ta);
+          body.appendChild(el("button", {
+            type: "button",
+            class: "btn-primary",
+            onClick: () => {
+              if (importPrivateWorkoutsFromJson(pasteDraft)) closeSheet();
+            },
+            text: "Nhập từ JSON đã dán"
+          }));
+        }
+
+        body.appendChild(el("div", {
+          class: "card",
+          style: "padding:12px;font-size:12px;color:var(--muted);line-height:1.45",
+          text: "Tệp JSON bao gồm toàn bộ bài tập riêng tư (số hiệp, tổng số lượng, thời gian nghỉ, nhóm cơ và ảnh) và tương thích cả Android lẫn bản Web."
+        }));
+      };
+      paint();
+    });
+  }
+
   function beginSession(title, category, caloriesEstimate, items) {
     session = {
       title,
@@ -1765,7 +2050,14 @@
 
     screenRoot.appendChild(el("div", { class: "top-header" }, [
       el("h1", { class: "page-title", text: "Bài tập" }),
-      el("span", { class: "pill mono", text: String(shown.length) })
+      el("div", { style: "display:flex;align-items:center;gap:8px" }, [
+        workoutsSegment === "private" ? el("button", {
+          type: "button",
+          class: "day-select-all-btn",
+          onClick: () => openPrivateExportSheet()
+        }, [ICONS.share(15), "Xuất"]) : null,
+        el("span", { class: "pill mono", text: String(shown.length) })
+      ])
     ]));
 
     screenRoot.appendChild(el("div", { class: "segmented" }, [

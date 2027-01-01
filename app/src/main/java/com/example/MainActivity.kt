@@ -307,6 +307,12 @@ private fun NhipTapRoot() {
                                             onToggleToday = viewModel::toggleTodayPlan,
                                             onStartWorkout = viewModel::startWorkoutPlan,
                                             onDeleteCustom = viewModel::deleteCustomWorkout,
+                                            onImportPrivateJson = { rawJson ->
+                                                viewModel.importPrivateWorkouts(context, rawJson)
+                                            },
+                                            onShowToast = { msg ->
+                                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                                            },
                                             onSaveWorkout = { existing, title, cat, mins, ex, sets, totalReps, workS, restS, betweenRestS, muscles, imgPath, addToday ->
                                                 viewModel.createOrUpdateWorkout(
                                                     existing = existing,
