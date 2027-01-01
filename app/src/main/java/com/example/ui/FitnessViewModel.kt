@@ -172,6 +172,38 @@ class FitnessViewModel(
         }
     }
 
+    fun setAllWorkoutsForDate(dateKey: String, selectAll: Boolean) {
+        viewModelScope.launch {
+            val privateList = dashboard.value.privateWorkouts
+            val targetIds = if (selectAll) privateList.map { it.id } else emptyList()
+            val todayKey = todayDateKey()
+            if (dateKey == todayKey) {
+                privateList.forEach { workout ->
+                    if (workout.inTodayPlan != selectAll) {
+                        repository.setInTodayPlan(workout.id, selectAll)
+                    }
+                }
+                if (!selectAll) {
+                    dashboard.value.todayWorkouts.forEach { workout ->
+                        if (workout.inTodayPlan) {
+                            repository.setInTodayPlan(workout.id, false)
+                        }
+                    }
+                }
+            }
+            repository.setDayPlan(dateKey, targetIds)
+        }
+    }
+
+    fun adjustWorkoutTotalReps(item: WorkoutItem, delta: Int) {
+        viewModelScope.launch {
+            val next = (item.totalReps + delta).coerceIn(1, 2000)
+            if (next != item.totalReps) {
+                repository.saveWorkout(item.copy(totalReps = next))
+            }
+        }
+    }
+
     fun startWorkoutsForDate(dateKey: String) {
         val current = dashboard.value
         val plannedIds = current.dayPlans[dateKey].orEmpty()

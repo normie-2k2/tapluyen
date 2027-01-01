@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ fun CalendarDayPlanSheet(
     dayMinutes: Int,
     dayLogs: List<WorkoutLog>,
     onToggleWorkout: (WorkoutItem) -> Unit,
+    onToggleSelectAll: (Boolean) -> Unit,
     onStartDayWorkouts: () -> Unit,
     onDeleteLog: (Long) -> Unit,
     onDismiss: () -> Unit
@@ -70,6 +72,7 @@ fun CalendarDayPlanSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val primaryColor = MaterialTheme.colorScheme.primary
     val selectedCount = privateWorkouts.count { it.id in selectedWorkoutIds }
+    val allSelected = privateWorkouts.isNotEmpty() && selectedCount == privateWorkouts.size
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -183,31 +186,74 @@ fun CalendarDayPlanSheet(
                 }
             }
 
-            // Section header: Private library checklist
+            // Section header: Private library checklist + Select All / Deselect All toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Kho riêng",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(50)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "$selectedCount/${privateWorkouts.size}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = primaryColor,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        text = "Kho riêng",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = "$selectedCount/${privateWorkouts.size}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = primaryColor,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                if (privateWorkouts.isNotEmpty()) {
+                    Surface(
+                        color = if (allSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (allSelected) primaryColor.copy(alpha = 0.55f) else subtleCardBorderColor()
+                        ),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .clickable { onToggleSelectAll(!allSelected) }
+                            .testTag("calendar_day_toggle_all")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (allSelected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = if (allSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (allSelected) "Bỏ chọn hết" else "Chọn hết",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (allSelected) primaryColor else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
 

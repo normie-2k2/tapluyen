@@ -17,9 +17,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -61,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -84,6 +89,7 @@ import com.example.data.local.ImageStorageHelper
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.OrangeGlowBright
 import com.example.ui.theme.OrangeGlowDeep
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -114,6 +120,7 @@ fun WorkoutSummarySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
@@ -430,6 +437,9 @@ fun WorkoutEditorSheet(
         }
     }
 
+    val titleBringIntoView = remember { BringIntoViewRequester() }
+    val repsBringIntoView = remember { BringIntoViewRequester() }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -439,6 +449,8 @@ fun WorkoutEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
@@ -510,6 +522,15 @@ fun WorkoutEditorSheet(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .weight(1f)
+                        .bringIntoViewRequester(titleBringIntoView)
+                        .onFocusChanged { state ->
+                            if (state.isFocused) {
+                                scope.launch {
+                                    delay(180)
+                                    titleBringIntoView.bringIntoView()
+                                }
+                            }
+                        }
                         .testTag("create_workout_title_input")
                 )
             }
@@ -570,8 +591,11 @@ fun WorkoutEditorSheet(
                         testTagPrefix = "editor_sets"
                     )
 
-                    // Total reps direct input + quick stepper + live auto-division per set
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Total reps direct input + quick stepper (step = 1) + live auto-division per set
+                    Column(
+                        modifier = Modifier.bringIntoViewRequester(repsBringIntoView),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -609,7 +633,7 @@ fun WorkoutEditorSheet(
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                         .clickable {
-                                            val next = (parsedTotalReps - 5).coerceAtLeast(1)
+                                            val next = (parsedTotalReps - 1).coerceAtLeast(1)
                                             totalRepsText = next.toString()
                                         }
                                         .testTag("editor_total_reps_minus"),
@@ -654,6 +678,16 @@ fun WorkoutEditorSheet(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 4.dp)
+                                                .onFocusChanged { state ->
+                                                    if (state.isFocused) {
+                                                        scope.launch {
+                                                            delay(220)
+                                                            repsBringIntoView.bringIntoView()
+                                                        }
+                                                    } else if (totalRepsText.isBlank()) {
+                                                        totalRepsText = "1"
+                                                    }
+                                                }
                                                 .testTag("editor_total_reps_input")
                                         )
                                     }
@@ -666,7 +700,7 @@ fun WorkoutEditorSheet(
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f))
                                         .clickable {
-                                            val next = (parsedTotalReps + 5).coerceAtMost(2000)
+                                            val next = (parsedTotalReps + 1).coerceAtMost(2000)
                                             totalRepsText = next.toString()
                                         }
                                         .testTag("editor_total_reps_plus"),

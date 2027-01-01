@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +87,7 @@ fun TodayScreen(
     onStartWorkout: (WorkoutItem) -> Unit,
     onRemoveFromToday: (WorkoutItem) -> Unit,
     onTogglePrivate: (WorkoutItem) -> Unit,
+    onAdjustTotalReps: (WorkoutItem, Int) -> Unit,
     onSaveWorkout: (
         existing: WorkoutItem?,
         title: String,
@@ -463,8 +466,8 @@ fun TodayScreen(
                 TodayWorkoutRow(
                     item = item,
                     onOpenSummary = { summaryWorkoutId = item.id },
-                    onPlay = { onStartWorkout(item) },
-                    onRemove = { onRemoveFromToday(item) }
+                    onDecrementReps = { onAdjustTotalReps(item, -1) },
+                    onIncrementReps = { onAdjustTotalReps(item, 1) }
                 )
             }
         }
@@ -512,10 +515,13 @@ fun TodayScreen(
 private fun TodayWorkoutRow(
     item: WorkoutItem,
     onOpenSummary: () -> Unit,
-    onPlay: () -> Unit,
-    onRemove: () -> Unit
+    onDecrementReps: () -> Unit,
+    onIncrementReps: () -> Unit
 ) {
-    val accent = workoutCategoryAccent(item.category)
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val perSetLabel = remember(item.totalReps, item.sets) {
+        formatRepsDistribution(item.totalReps, item.sets)
+    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -529,93 +535,83 @@ private fun TodayWorkoutRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, top = 11.dp, bottom = 11.dp, end = 4.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(accent.copy(alpha = 0.75f))
-            )
-
             WorkoutThumbnail(
                 imagePath = item.imagePath,
                 category = item.category,
                 contentDescription = item.title,
-                size = 50.dp,
-                cornerRadius = 15.dp
+                size = 60.dp,
+                cornerRadius = 16.dp
             )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "${item.totalReps}",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    text = perSetLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CompactMetricChip(
-                        icon = Icons.Outlined.Timer,
-                        value = "${item.durationMinutes}p",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "${formatRepsDistribution(item.totalReps, item.sets)} · ${item.restSeconds}s",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                }
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(0.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IconButton(
-                    onClick = onPlay,
-                    modifier = Modifier.testTag("play_today_${item.id}")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = stringResource(R.string.today_start),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onRemove,
-                    modifier = Modifier.testTag("remove_today_${item.id}")
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(1.dp, subtleCardBorderColor(), RoundedCornerShape(12.dp))
+                        .clickable(onClick = onDecrementReps)
+                        .testTag("today_reps_minus_${item.id}"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.common_delete),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        imageVector = Icons.Filled.Remove,
+                        contentDescription = "-",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(primaryColor.copy(alpha = 0.16f))
+                        .border(1.dp, primaryColor.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .clickable(onClick = onIncrementReps)
+                        .testTag("today_reps_plus_${item.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = "+",
+                        tint = primaryColor,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }

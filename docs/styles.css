@@ -658,6 +658,66 @@ html[data-theme="light"] .hero-card {
   flex-shrink: 0;
 }
 
+.today-reps-row {
+  padding: 12px 14px;
+  gap: 14px;
+}
+
+.today-reps-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.today-reps-total {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.today-reps-split {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.today-reps-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.today-step-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface-high);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.today-step-btn.plus {
+  background: var(--orange-soft);
+  border-color: var(--orange-border);
+  color: var(--orange);
+}
+
 /* Segmented switcher */
 .segmented {
   display: grid;
@@ -1049,19 +1109,25 @@ body.sheet-open .bottom-nav {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  padding-bottom: var(--kb-inset, 0px);
   z-index: 40;
 }
 
 .sheet-panel {
   width: 100%;
   max-width: 560px;
-  max-height: 88dvh;
+  max-height: calc(var(--app-height, 100dvh) - var(--kb-inset, 0px) - 24px);
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--surface);
   border: 1px solid var(--border);
   border-bottom: none;
   border-radius: 28px 28px 0 0;
   padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+html.kb-open .sheet-panel {
+  padding-bottom: 16px;
 }
 
 .sheet-handle {
@@ -1121,10 +1187,38 @@ body.sheet-open .bottom-nav {
   gap: 8px;
 }
 
+.day-sheet-section-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .day-sheet-section-title {
   font-size: 14px;
   font-weight: 700;
   color: var(--muted);
+}
+
+.day-select-all-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-high);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.day-select-all-btn.active {
+  background: var(--orange-soft);
+  border-color: var(--orange-border);
+  color: var(--orange);
 }
 
 .day-sheet-list {

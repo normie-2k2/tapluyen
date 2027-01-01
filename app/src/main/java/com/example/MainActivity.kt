@@ -272,6 +272,7 @@ private fun NhipTapRoot() {
                                             onStartWorkout = viewModel::startWorkoutPlan,
                                             onRemoveFromToday = viewModel::toggleTodayPlan,
                                             onTogglePrivate = viewModel::togglePrivateLibrary,
+                                            onAdjustTotalReps = viewModel::adjustWorkoutTotalReps,
                                             onSaveWorkout = { existing, title, cat, mins, ex, sets, totalReps, workS, restS, betweenRestS, muscles, imgPath, addToday ->
                                                 viewModel.createOrUpdateWorkout(
                                                     existing = existing,
@@ -296,6 +297,7 @@ private fun NhipTapRoot() {
                                             dashboard = dashboard,
                                             onDeleteLog = viewModel::deleteWorkoutLog,
                                             onToggleWorkoutForDate = viewModel::toggleWorkoutForDate,
+                                            onToggleSelectAllForDate = viewModel::setAllWorkoutsForDate,
                                             onStartDayWorkouts = viewModel::startWorkoutsForDate
                                         )
 

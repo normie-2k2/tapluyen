@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p2.8";
+  const APP_VERSION = "p2.9";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -513,6 +513,8 @@
   function closeSheet() {
     sheetBackdrop.classList.add("hidden");
     document.body.classList.remove("sheet-open");
+    document.documentElement.classList.remove("kb-open");
+    document.documentElement.style.setProperty("--kb-inset", "0px");
     sheetBody.innerHTML = "";
   }
 
@@ -660,15 +662,22 @@
       updatePreview();
 
       const totalRepsInput = el("input", {
-        type: "number",
+        type: "text",
         inputmode: "numeric",
-        min: 1,
-        max: 2000,
+        pattern: "[0-9]*",
+        maxlength: 4,
         class: "total-reps-input",
         value: String(totalReps),
         onInput: (e) => {
-          const val = parseInt(e.target.value, 10);
+          const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+          if (e.target.value !== digits) e.target.value = digits;
+          const val = parseInt(digits, 10);
           totalReps = Number.isNaN(val) ? 1 : Math.max(1, Math.min(2000, val));
+          updatePreview();
+        },
+        onBlur: (e) => {
+          totalReps = Math.max(1, Math.min(2000, Number(totalReps) || 1));
+          e.target.value = String(totalReps);
           updatePreview();
         }
       });
@@ -677,9 +686,10 @@
         el("span", { style: "font-weight:700;font-size:14px", text: "Tổng số lượng" }),
         el("div", { class: "stepper-ctrl" }, [
           el("button", {
+            type: "button",
             class: "stepper-btn",
             onClick: () => {
-              totalReps = Math.max(1, totalReps - 5);
+              totalReps = Math.max(1, totalReps - 1);
               totalRepsInput.value = String(totalReps);
               updatePreview();
             },
@@ -687,9 +697,10 @@
           }),
           totalRepsInput,
           el("button", {
+            type: "button",
             class: "stepper-btn plus",
             onClick: () => {
-              totalReps = Math.min(2000, totalReps + 5);
+              totalReps = Math.min(2000, totalReps + 1);
               totalRepsInput.value = String(totalReps);
               updatePreview();
             },
@@ -908,6 +919,35 @@
     beginSession(title, list[0].category, list.reduce((a, b) => a + b.calories, 0), items);
   }
 
+  function setAllWorkoutsForDate(dateKey, selectAll) {
+    const todayKey = dateKeyOf(new Date());
+    const privateList = state.workouts.filter((w) => w.inPrivateLibrary);
+    state.dayPlans ||= {};
+    if (dateKey === todayKey) {
+      state.workouts.forEach((w) => {
+        if (w.inPrivateLibrary) w.inTodayPlan = selectAll;
+        else if (!selectAll) w.inTodayPlan = false;
+      });
+      syncTodayPlanToCalendar();
+    } else {
+      if (selectAll && privateList.length) {
+        state.dayPlans[dateKey] = privateList.map((w) => w.id);
+      } else {
+        delete state.dayPlans[dateKey];
+      }
+    }
+    saveState();
+  }
+
+  function adjustWorkoutTotalReps(wk, delta) {
+    const current = Number(wk.totalReps) || 1;
+    const next = Math.max(1, Math.min(2000, current + delta));
+    if (next === current) return;
+    wk.totalReps = next;
+    saveState();
+    render();
+  }
+
   function openCalendarDaySheet(dateKey) {
     openSheet((body) => {
       const paint = () => {
@@ -916,10 +956,12 @@
         const isToday = dateKey === snap.todayKey;
         const selectedIds = new Set(getDayPlanIds(dateKey));
         const privateWorkouts = state.workouts.filter((w) => w.inPrivateLibrary);
+        const selectedPrivateCount = privateWorkouts.filter((w) => selectedIds.has(w.id)).length;
+        const allSelected = privateWorkouts.length > 0 && selectedPrivateCount === privateWorkouts.length;
         const dayLogs = snap.logsByDate[dateKey] || [];
         const dayMinutes = snap.minutesByDate[dateKey] || 0;
 
-        const subtitleParts = [`${selectedIds.size} bài đã chọn`];
+        const subtitleParts = [`${selectedPrivateCount} bài đã chọn`];
         if (dayMinutes > 0) subtitleParts.push(`${dayMinutes}p đã tập`);
 
         body.appendChild(el("div", { class: "day-sheet-head" }, [
@@ -949,8 +991,22 @@
         }
 
         body.appendChild(el("div", { class: "day-sheet-section-head" }, [
-          el("span", { class: "day-sheet-section-title", text: "Kho riêng" }),
-          el("span", { class: "pill mono", style: "font-size:11px;padding:3px 9px", text: `${selectedIds.size}/${privateWorkouts.length}` })
+          el("div", { class: "day-sheet-section-left" }, [
+            el("span", { class: "day-sheet-section-title", text: "Kho riêng" }),
+            el("span", { class: "pill mono", style: "font-size:11px;padding:3px 9px", text: `${selectedPrivateCount}/${privateWorkouts.length}` })
+          ]),
+          privateWorkouts.length ? el("button", {
+            type: "button",
+            class: `day-select-all-btn ${allSelected ? "active" : ""}`,
+            onClick: () => {
+              setAllWorkoutsForDate(dateKey, !allSelected);
+              render();
+              paint();
+            }
+          }, [
+            allSelected ? ICONS.checkCircle(16) : ICONS.circle(16),
+            allSelected ? "Bỏ chọn hết" : "Chọn hết"
+          ]) : null
         ]));
 
         if (!privateWorkouts.length) {
@@ -1548,35 +1604,33 @@
       }));
     } else {
       todayList.forEach((wk) => {
-        const meta = catMeta(wk.category);
-        screenRoot.appendChild(el("div", { class: "workout-row", onClick: () => openWorkoutSummary(wk) }, [
-          el("span", { class: `accent-bar ${meta.accent}` }),
-          thumbNode(wk, 50),
-          el("div", { class: "row-info" }, [
-            el("div", { class: "row-title", text: wk.title }),
-            el("div", { class: "row-meta mono" }, [
-              el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
-              el("span", { class: "row-meta-text", text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s` })
-            ])
+        screenRoot.appendChild(el("div", { class: "workout-row today-reps-row", onClick: () => openWorkoutSummary(wk) }, [
+          thumbNode(wk, 60),
+          el("div", { class: "today-reps-info" }, [
+            el("div", { class: "today-reps-total mono", text: String(wk.totalReps) }),
+            el("div", { class: "today-reps-split mono", text: formatRepsDistribution(wk.totalReps, wk.sets) })
           ]),
-          el("div", { class: "row-actions" }, [
+          el("div", { class: "today-reps-ctrl" }, [
             el("button", {
-              class: "icon-btn accent",
-              style: "width:36px;height:36px;min-width:36px",
-              "aria-label": "Bắt đầu",
-              onClick: (e) => { e.stopPropagation(); startWorkout(wk); }
-            }, [ICONS.play(17)]),
-            el("button", {
-              class: "icon-btn",
-              "aria-label": "Xóa",
+              type: "button",
+              class: "today-step-btn",
+              "aria-label": "Giảm số lượng",
               onClick: (e) => {
                 e.stopPropagation();
-                wk.inTodayPlan = false;
-                syncTodayPlanToCalendar();
-                saveState();
-                render();
-              }
-            }, [ICONS.close(16)])
+                adjustWorkoutTotalReps(wk, -1);
+              },
+              text: "−"
+            }),
+            el("button", {
+              type: "button",
+              class: "today-step-btn plus",
+              "aria-label": "Tăng số lượng",
+              onClick: (e) => {
+                e.stopPropagation();
+                adjustWorkoutTotalReps(wk, 1);
+              },
+              text: "+"
+            })
           ])
         ]));
       });
@@ -2119,15 +2173,73 @@
     }
   }
 
+  function syncKeyboardInset() {
+    const vv = window.visualViewport;
+    if (!vv) {
+      document.documentElement.style.setProperty("--kb-inset", "0px");
+      document.documentElement.classList.remove("kb-open");
+      return;
+    }
+    const baseHeight = Math.max(window.innerHeight, document.documentElement.clientHeight || 0);
+    const kb = Math.max(0, Math.round(baseHeight - vv.height - vv.offsetTop));
+    const isKbOpen = kb > 60;
+    document.documentElement.style.setProperty("--kb-inset", isKbOpen ? `${kb}px` : "0px");
+    document.documentElement.classList.toggle("kb-open", isKbOpen);
+
+    if (
+      isKbOpen
+      && document.activeElement
+      && sheetBackdrop
+      && !sheetBackdrop.classList.contains("hidden")
+      && sheetBackdrop.contains(document.activeElement)
+    ) {
+      requestAnimationFrame(() => {
+        document.activeElement?.scrollIntoView({ block: "center", behavior: "nearest" });
+      });
+    }
+  }
+
+  sheetBody.addEventListener("focusin", (e) => {
+    const target = e.target;
+    if (!target || !target.matches("input, textarea")) return;
+    [120, 320].forEach((ms) => {
+      setTimeout(() => {
+        syncKeyboardInset();
+        if (document.activeElement === target) {
+          target.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      }, ms);
+    });
+  });
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncKeyboardInset);
+    window.visualViewport.addEventListener("scroll", syncKeyboardInset);
+  }
+
   syncViewportHeight();
-  window.addEventListener("resize", syncViewportHeight);
-  window.addEventListener("orientationchange", () => setTimeout(syncViewportHeight, 80));
-  window.addEventListener("pageshow", syncViewportHeight);
+  syncKeyboardInset();
+  window.addEventListener("resize", () => {
+    syncViewportHeight();
+    syncKeyboardInset();
+  });
+  window.addEventListener("orientationchange", () => setTimeout(() => {
+    syncViewportHeight();
+    syncKeyboardInset();
+  }, 80));
+  window.addEventListener("pageshow", () => {
+    syncViewportHeight();
+    syncKeyboardInset();
+  });
   window.addEventListener("focusout", () => {
     setTimeout(() => {
-      window.scrollTo(0, 0);
-      syncViewportHeight();
-    }, 80);
+      if (!document.activeElement || !document.activeElement.matches("input, textarea")) {
+        window.scrollTo(0, 0);
+        document.documentElement.style.setProperty("--kb-inset", "0px");
+        document.documentElement.classList.remove("kb-open");
+        syncViewportHeight();
+      }
+    }, 100);
   });
 
   if ("serviceWorker" in navigator) {

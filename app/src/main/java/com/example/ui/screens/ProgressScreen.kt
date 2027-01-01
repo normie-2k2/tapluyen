@@ -94,6 +94,7 @@ fun ProgressScreen(
     dashboard: DashboardState,
     onDeleteLog: (Long) -> Unit,
     onToggleWorkoutForDate: (String, WorkoutItem) -> Unit,
+    onToggleSelectAllForDate: (String, Boolean) -> Unit,
     onStartDayWorkouts: (String) -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -369,6 +370,7 @@ fun ProgressScreen(
             dayMinutes = sheetMinutes,
             dayLogs = sheetLogs,
             onToggleWorkout = { workout -> onToggleWorkoutForDate(sheetDate, workout) },
+            onToggleSelectAll = { selectAll -> onToggleSelectAllForDate(sheetDate, selectAll) },
             onStartDayWorkouts = { onStartDayWorkouts(sheetDate) },
             onDeleteLog = onDeleteLog,
             onDismiss = { activeSheetDateKey = null }
