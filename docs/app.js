@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "p2.7";
+  const APP_VERSION = "p2.8";
   const STORAGE_KEY = "nhiptap_web_state_v1";
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
   const DEFAULT_MUSCLES = ["Ngực", "Lưng", "Vai", "Tay", "Chân", "Bụng", "Mông"];
@@ -203,8 +203,20 @@
         reminder: { enabled: false, hour: 7, minute: 0, days: [1, 2, 3, 4, 5, 6, 7] }
       },
       workouts: SEED_WORKOUTS.map(normalizeWorkout),
-      logs: []
+      logs: [],
+      dayPlans: {}
     };
+  }
+
+  function normalizeDayPlans(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const out = {};
+    for (const [dateKey, ids] of Object.entries(raw)) {
+      if (typeof dateKey !== "string" || !Array.isArray(ids)) continue;
+      const clean = Array.from(new Set(ids.filter((id) => typeof id === "string" && id.trim())));
+      if (clean.length) out[dateKey] = clean;
+    }
+    return out;
   }
 
   function loadState() {
@@ -223,7 +235,8 @@
         workouts: Array.isArray(parsed.workouts) && parsed.workouts.length
           ? parsed.workouts.map(normalizeWorkout)
           : base.workouts,
-        logs: Array.isArray(parsed.logs) ? parsed.logs : []
+        logs: Array.isArray(parsed.logs) ? parsed.logs : [],
+        dayPlans: normalizeDayPlans(parsed.dayPlans)
       };
     } catch {
       return defaultState();
@@ -818,6 +831,204 @@
     beginSession("Hôm nay", list[0].category, list.reduce((a, b) => a + b.calories, 0), items);
   }
 
+  function syncTodayPlanToCalendar() {
+    state.dayPlans ||= {};
+    const todayKey = dateKeyOf(new Date());
+    const ids = state.workouts.filter((w) => w.inTodayPlan).map((w) => w.id);
+    if (ids.length) state.dayPlans[todayKey] = ids;
+    else delete state.dayPlans[todayKey];
+  }
+
+  function removeWorkoutFromAllDayPlans(workoutId) {
+    if (!state.dayPlans) return;
+    for (const key of Object.keys(state.dayPlans)) {
+      const filtered = (state.dayPlans[key] || []).filter((id) => id !== workoutId);
+      if (filtered.length) state.dayPlans[key] = filtered;
+      else delete state.dayPlans[key];
+    }
+  }
+
+  function getDayPlanIds(dateKey) {
+    const todayKey = dateKeyOf(new Date());
+    if (dateKey === todayKey) {
+      return state.workouts.filter((w) => w.inTodayPlan).map((w) => w.id);
+    }
+    const raw = (state.dayPlans && state.dayPlans[dateKey]) || [];
+    const validIds = new Set(state.workouts.map((w) => w.id));
+    return raw.filter((id) => validIds.has(id));
+  }
+
+  function toggleWorkoutForDate(dateKey, wk) {
+    const todayKey = dateKeyOf(new Date());
+    state.dayPlans ||= {};
+    if (dateKey === todayKey) {
+      const next = !wk.inTodayPlan;
+      wk.inTodayPlan = next;
+      if (next) wk.inPrivateLibrary = true;
+      syncTodayPlanToCalendar();
+    } else {
+      const current = getDayPlanIds(dateKey);
+      const next = current.includes(wk.id)
+        ? current.filter((id) => id !== wk.id)
+        : [...current, wk.id];
+      if (next.length) state.dayPlans[dateKey] = next;
+      else delete state.dayPlans[dateKey];
+    }
+    saveState();
+  }
+
+  function startWorkoutsForDate(dateKey) {
+    const ids = getDayPlanIds(dateKey);
+    const byId = new Map(state.workouts.map((w) => [w.id, w]));
+    const list = ids.map((id) => byId.get(id)).filter(Boolean);
+    if (!list.length) return;
+    if (list.length === 1) {
+      startWorkout(list[0]);
+      return;
+    }
+    const globalWorkoutRest = state.settings.defaultBetweenWorkoutRestSeconds || 60;
+    const items = list.map((wk, i) => {
+      const safeSets = Math.max(1, Math.min(20, wk.sets || 3));
+      const safeTotal = Math.max(1, Math.min(2000, wk.totalReps || ((wk.reps || 12) * safeSets)));
+      return {
+        id: `day_${dateKey}_${wk.id}_${i}`,
+        title: wk.title,
+        category: wk.category,
+        sets: safeSets,
+        totalReps: safeTotal,
+        setTargets: distributeRepsPerSet(safeTotal, safeSets),
+        completedSets: Array(safeSets).fill(false),
+        workSeconds: wk.workSeconds || state.settings.defaultWorkSeconds,
+        setRestSeconds: wk.restSeconds || state.settings.defaultRestSeconds || 15,
+        betweenWorkoutRestSeconds: globalWorkoutRest,
+        imageData: wk.imageData
+      };
+    });
+    const title = dateKey === dateKeyOf(new Date()) ? "Hôm nay" : formatShortDate(dateKey);
+    beginSession(title, list[0].category, list.reduce((a, b) => a + b.calories, 0), items);
+  }
+
+  function openCalendarDaySheet(dateKey) {
+    openSheet((body) => {
+      const paint = () => {
+        body.innerHTML = "";
+        const snap = statsSnapshot();
+        const isToday = dateKey === snap.todayKey;
+        const selectedIds = new Set(getDayPlanIds(dateKey));
+        const privateWorkouts = state.workouts.filter((w) => w.inPrivateLibrary);
+        const dayLogs = snap.logsByDate[dateKey] || [];
+        const dayMinutes = snap.minutesByDate[dateKey] || 0;
+
+        const subtitleParts = [`${selectedIds.size} bài đã chọn`];
+        if (dayMinutes > 0) subtitleParts.push(`${dayMinutes}p đã tập`);
+
+        body.appendChild(el("div", { class: "day-sheet-head" }, [
+          el("div", { class: "day-sheet-title-wrap" }, [
+            el("div", { class: "day-sheet-title-row" }, [
+              el("h3", { class: "day-sheet-date mono", text: formatShortDate(dateKey) }),
+              isToday ? el("span", { class: "pill", style: "font-size:11px;padding:3px 9px", text: "Hôm nay" }) : null
+            ]),
+            el("div", { class: "day-sheet-sub mono", text: subtitleParts.join(" · ") })
+          ]),
+          el("button", {
+            class: "icon-btn soft",
+            style: "width:40px;height:40px;min-width:40px",
+            "aria-label": "Đóng",
+            onClick: () => closeSheet()
+          }, [ICONS.close(18)])
+        ]));
+
+        if (selectedIds.size > 0) {
+          body.appendChild(el("button", {
+            class: "btn-primary",
+            onClick: () => {
+              closeSheet();
+              startWorkoutsForDate(dateKey);
+            }
+          }, [ICONS.play(18), `Bắt đầu (${selectedIds.size} bài)`]));
+        }
+
+        body.appendChild(el("div", { class: "day-sheet-section-head" }, [
+          el("span", { class: "day-sheet-section-title", text: "Kho riêng" }),
+          el("span", { class: "pill mono", style: "font-size:11px;padding:3px 9px", text: `${selectedIds.size}/${privateWorkouts.length}` })
+        ]));
+
+        if (!privateWorkouts.length) {
+          body.appendChild(el("div", {
+            class: "card",
+            style: "text-align:center;padding:22px 16px;color:var(--muted);cursor:pointer",
+            onClick: () => {
+              closeSheet();
+              currentTab = "workouts";
+              workoutsSegment = "private";
+              render();
+            },
+            text: "Kho riêng chưa có bài tập. Nhấn để thêm bài."
+          }));
+        } else {
+          const listWrap = el("div", { class: "day-sheet-list" });
+          privateWorkouts.forEach((wk) => {
+            const checked = selectedIds.has(wk.id);
+            const meta = catMeta(wk.category);
+            const checkNode = el("span", { class: `day-sheet-check ${checked ? "checked" : ""}` }, [
+              checked ? ICONS.checkCircle(24) : ICONS.circle(24)
+            ]);
+            listWrap.appendChild(el("button", {
+              type: "button",
+              class: `workout-row day-sheet-item ${checked ? "selected-lib" : ""}`,
+              onClick: () => {
+                toggleWorkoutForDate(dateKey, wk);
+                render();
+                paint();
+              }
+            }, [
+              el("span", { class: `accent-bar ${meta.accent}` }),
+              thumbNode(wk, 46),
+              el("div", { class: "row-info" }, [
+                el("div", { class: "row-title", text: wk.title }),
+                el("div", { class: "row-meta mono" }, [
+                  el("span", { class: "metric-chip", text: `${wk.durationMinutes}p` }),
+                  el("span", { class: "row-meta-text", text: `${formatRepsDistribution(wk.totalReps, wk.sets)} · ${wk.restSeconds}s` })
+                ])
+              ]),
+              checkNode
+            ]));
+          });
+          body.appendChild(listWrap);
+        }
+
+        if (dayLogs.length) {
+          body.appendChild(el("div", { class: "day-sheet-section-head", style: "margin-top:4px" }, [
+            el("span", { class: "day-sheet-section-title", text: "Đã tập ngày này" }),
+            el("span", { class: "metric-chip emerald mono", text: `${dayMinutes}p` })
+          ]));
+          const logsWrap = el("div", { class: "day-sheet-list" });
+          dayLogs.forEach((log) => {
+            logsWrap.appendChild(el("div", { class: "workout-row", style: "cursor:default;padding:9px 6px 9px 12px" }, [
+              el("span", { class: `accent-bar ${catMeta(log.category).accent}` }),
+              el("div", { class: "row-info" }, [
+                el("div", { class: "row-title", text: log.title }),
+                el("div", { class: "row-meta mono", text: `${log.durationMinutes}p · ${log.caloriesBurned} kcal` })
+              ]),
+              el("button", {
+                class: "icon-btn",
+                "aria-label": "Xóa",
+                onClick: () => {
+                  state.logs = state.logs.filter((x) => x.id !== log.id);
+                  saveState();
+                  render();
+                  paint();
+                }
+              }, [ICONS.trash(17)])
+            ]));
+          });
+          body.appendChild(logsWrap);
+        }
+      };
+      paint();
+    });
+  }
+
   function beginSession(title, category, caloriesEstimate, items) {
     session = {
       title,
@@ -1361,6 +1572,7 @@
               onClick: (e) => {
                 e.stopPropagation();
                 wk.inTodayPlan = false;
+                syncTodayPlanToCalendar();
                 saveState();
                 render();
               }
@@ -1400,11 +1612,18 @@
       const mins = snap.minutesByDate[k] || 0;
       const ratio = monthMax > 0 ? mins / monthMax : 0;
       const lvl = mins <= 0 ? "" : ratio > 0.80 ? "lvl-4" : ratio > 0.55 ? "lvl-3" : ratio > 0.25 ? "lvl-2" : "lvl-1";
+      const hasPlan = getDayPlanIds(k).length > 0;
       grid.appendChild(el("button", {
-        class: `heat-cell ${lvl} ${k === snap.todayKey ? "today" : ""} ${k === selectedDateKey ? "selected" : ""}`,
-        onClick: () => { selectedDateKey = k; render(); },
-        text: String(d)
-      }));
+        class: `heat-cell ${lvl} ${k === snap.todayKey ? "today" : ""} ${k === selectedDateKey ? "selected" : ""} ${hasPlan ? "has-plan" : ""}`,
+        onClick: () => {
+          selectedDateKey = k;
+          render();
+          openCalendarDaySheet(k);
+        }
+      }, [
+        el("span", { text: String(d) }),
+        hasPlan ? el("span", { class: "heat-dot" }) : null
+      ]));
     }
 
     screenRoot.appendChild(el("div", { class: "card" }, [
@@ -1446,11 +1665,18 @@
     const selLogs = snap.logsByDate[selectedDateKey] || [];
     const selMin = snap.minutesByDate[selectedDateKey] || 0;
     const selCal = selLogs.reduce((a, b) => a + b.caloriesBurned, 0);
-    screenRoot.appendChild(el("div", { class: "card", style: "display:flex;justify-content:space-between;align-items:center;padding:12px 16px" }, [
+    const selPlanCount = getDayPlanIds(selectedDateKey).length;
+    screenRoot.appendChild(el("button", {
+      type: "button",
+      class: "card day-summary-btn",
+      onClick: () => openCalendarDaySheet(selectedDateKey)
+    }, [
       el("strong", { class: "mono", text: formatShortDate(selectedDateKey) }),
-      el("div", { style: "display:flex;gap:8px" }, [
+      el("div", { style: "display:flex;gap:8px;align-items:center" }, [
+        selPlanCount > 0 ? el("span", { class: "metric-chip mono", text: `${selPlanCount} bài` }) : null,
         el("span", { class: "metric-chip mono" }, [ICONS.timer(13), `${selMin}p`]),
-        el("span", { class: "metric-chip amber mono" }, [ICONS.flame(13), String(selCal)])
+        el("span", { class: "metric-chip amber mono" }, [ICONS.flame(13), String(selCal)]),
+        ICONS.chevronR(16)
       ])
     ]));
 
@@ -1532,6 +1758,7 @@
             onClick: (e) => {
               e.stopPropagation();
               wk.inTodayPlan = !wk.inTodayPlan;
+              syncTodayPlanToCalendar();
               saveState();
               render();
             }
@@ -1548,7 +1775,9 @@
                 wk.inTodayPlan = false;
               } else {
                 state.workouts = state.workouts.filter((x) => x.id !== wk.id);
+                removeWorkoutFromAllDayPlans(wk.id);
               }
+              syncTodayPlanToCalendar();
               saveState();
               render();
             }
@@ -1567,6 +1796,7 @@
               e.stopPropagation();
               wk.inPrivateLibrary = !wk.inPrivateLibrary;
               if (!wk.inPrivateLibrary) wk.inTodayPlan = false;
+              syncTodayPlanToCalendar();
               saveState();
               render();
             }

@@ -15,6 +15,8 @@ class FitnessRepository(
 ) {
     fun observeSettings(): StateFlow<AppSettings> = settingsStore.settings
 
+    fun observeDayPlans(): StateFlow<Map<String, List<Long>>> = settingsStore.dayPlans
+
     fun observeAllWorkouts(): Flow<List<WorkoutItem>> =
         dao.observeAllWorkouts().map { list -> list.map { it.toDomain() } }
 
@@ -75,6 +77,7 @@ class FitnessRepository(
 
     suspend fun deleteCustomWorkout(workoutId: Long) {
         dao.deleteCustomWorkout(workoutId)
+        settingsStore.removeWorkoutFromAllDayPlans(workoutId)
     }
 
     suspend fun logSession(
@@ -112,4 +115,7 @@ class FitnessRepository(
     fun updateApkDownloadUrl(url: String) = settingsStore.updateApkDownloadUrl(url)
     fun addCustomMuscleGroup(name: String): Boolean = settingsStore.addCustomMuscleGroup(name)
     fun removeCustomMuscleGroup(name: String) = settingsStore.removeCustomMuscleGroup(name)
+    fun setDayPlan(dateKey: String, workoutIds: List<Long>) = settingsStore.setDayPlan(dateKey, workoutIds)
+    fun toggleWorkoutInDayPlan(dateKey: String, workoutId: Long): Boolean =
+        settingsStore.toggleWorkoutInDayPlan(dateKey, workoutId)
 }

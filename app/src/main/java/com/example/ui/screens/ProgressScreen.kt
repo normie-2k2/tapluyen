@@ -61,9 +61,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.WorkoutItem
 import com.example.data.WorkoutLog
 import com.example.ui.DashboardState
 import com.example.ui.FitnessViewModel
+import com.example.ui.components.CalendarDayPlanSheet
 import com.example.ui.components.CompactMetricChip
 import com.example.ui.components.IconBadgeBox
 import com.example.ui.components.WeeklyDurationChart
@@ -90,13 +92,16 @@ private val DAY_HEADERS = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
 @Composable
 fun ProgressScreen(
     dashboard: DashboardState,
-    onDeleteLog: (Long) -> Unit
+    onDeleteLog: (Long) -> Unit,
+    onToggleWorkoutForDate: (String, WorkoutItem) -> Unit,
+    onStartDayWorkouts: (String) -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val initialCal = remember { Calendar.getInstance() }
     var displayedYear by remember { mutableIntStateOf(initialCal.get(Calendar.YEAR)) }
     var displayedMonth by remember { mutableIntStateOf(initialCal.get(Calendar.MONTH)) }
     var selectedDateKey by remember { mutableStateOf(FitnessViewModel.todayDateKey()) }
+    var activeSheetDateKey by remember { mutableStateOf<String?>(null) }
 
     val monthPrefix = remember(displayedYear, displayedMonth) {
         String.format(Locale.US, "%04d-%02d", displayedYear, displayedMonth + 1)
@@ -210,6 +215,7 @@ fun ProgressScreen(
                 monthZeroBased = displayedMonth,
                 cells = monthCells,
                 minutesByDate = dashboard.minutesByDate,
+                dayPlans = dashboard.dayPlans,
                 isDarkTheme = dashboard.settings.isDarkTheme,
                 selectedDateKey = selectedDateKey,
                 onPrevMonth = {
@@ -228,7 +234,10 @@ fun ProgressScreen(
                         displayedMonth += 1
                     }
                 },
-                onSelectDate = { dateKey -> selectedDateKey = dateKey }
+                onSelectDate = { dateKey ->
+                    selectedDateKey = dateKey
+                    activeSheetDateKey = dateKey
+                }
             )
         }
 
@@ -268,13 +277,16 @@ fun ProgressScreen(
             )
         }
 
-        // Selected Day Pill Summary
+        // Selected Day Pill Summary (tap to reopen day workout sheet)
         item(key = "selected_day_summary") {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, subtleCardBorderColor()),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable { activeSheetDateKey = selectedDateKey }
             ) {
                 Row(
                     modifier = Modifier
@@ -341,6 +353,27 @@ fun ProgressScreen(
             Spacer(modifier = Modifier.height(6.dp))
         }
     }
+
+    val sheetDate = activeSheetDateKey
+    if (sheetDate != null) {
+        val todayKey = FitnessViewModel.todayDateKey()
+        val sheetSelectedIds = dashboard.dayPlans[sheetDate].orEmpty().toSet()
+        val sheetLogs = dashboard.logsByDate[sheetDate].orEmpty()
+        val sheetMinutes = dashboard.minutesByDate[sheetDate] ?: 0
+        CalendarDayPlanSheet(
+            dateKey = sheetDate,
+            formattedDate = formatShortDate(sheetDate),
+            isToday = sheetDate == todayKey,
+            privateWorkouts = dashboard.privateWorkouts,
+            selectedWorkoutIds = sheetSelectedIds,
+            dayMinutes = sheetMinutes,
+            dayLogs = sheetLogs,
+            onToggleWorkout = { workout -> onToggleWorkoutForDate(sheetDate, workout) },
+            onStartDayWorkouts = { onStartDayWorkouts(sheetDate) },
+            onDeleteLog = onDeleteLog,
+            onDismiss = { activeSheetDateKey = null }
+        )
+    }
 }
 
 private data class CalendarDayCell(
@@ -376,6 +409,7 @@ private fun MonthlyHeatmapCard(
     monthZeroBased: Int,
     cells: List<CalendarDayCell?>,
     minutesByDate: Map<String, Int>,
+    dayPlans: Map<String, List<Long>>,
     isDarkTheme: Boolean,
     selectedDateKey: String,
     onPrevMonth: () -> Unit,
@@ -494,6 +528,7 @@ private fun MonthlyHeatmapCard(
                                 )
                             } else {
                                 val mins = minutesByDate[cell.dateKey] ?: 0
+                                val hasPlan = dayPlans[cell.dateKey]?.isNotEmpty() == true
                                 val bg = heatmapColor(mins, monthMaxMinutes, emptyColor)
                                 val isSelected = cell.dateKey == selectedDateKey
                                 val isToday = cell.dateKey == todayKey
@@ -532,11 +567,24 @@ private fun MonthlyHeatmapCard(
                                         text = "${cell.dayNumber}",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = if (mins > 0 || isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            fontWeight = if (mins > 0 || isToday || isSelected || hasPlan) FontWeight.Bold else FontWeight.Normal,
                                             fontFeatureSettings = "tnum"
                                         ),
                                         color = textColor
                                     )
+                                    if (hasPlan) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(bottom = 3.dp)
+                                                .size(4.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (mins > 0) Color.White.copy(alpha = 0.9f)
+                                                    else MaterialTheme.colorScheme.primary
+                                                )
+                                        )
+                                    }
                                 }
                             }
                         }

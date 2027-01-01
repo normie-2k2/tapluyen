@@ -87,7 +87,8 @@ data class DashboardState(
     val currentStreak: Int,
     val bestStreak: Int,
     val minutesByDate: Map<String, Int>,
-    val logsByDate: Map<String, List<WorkoutLog>>
+    val logsByDate: Map<String, List<WorkoutLog>>,
+    val dayPlans: Map<String, List<Long>>
 )
 
 class FitnessViewModel(
@@ -111,16 +112,18 @@ class FitnessViewModel(
     val dashboard: StateFlow<DashboardState> = combine(
         repository.observeSettings(),
         repository.observeAllWorkouts(),
-        repository.observeWorkoutLogs()
-    ) { settings, workouts, logs ->
-        buildDashboard(settings, workouts, logs)
+        repository.observeWorkoutLogs(),
+        repository.observeDayPlans()
+    ) { settings, workouts, logs, dayPlans ->
+        buildDashboard(settings, workouts, logs, dayPlans)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
         initialValue = buildDashboard(
             settings = repository.observeSettings().value,
             workouts = emptyList(),
-            logs = emptyList()
+            logs = emptyList(),
+            rawDayPlans = repository.observeDayPlans().value
         )
     )
 
@@ -138,8 +141,82 @@ class FitnessViewModel(
         viewModelScope.launch {
             val target = !item.inTodayPlan
             repository.setInTodayPlan(item.id, target)
+            val todayKey = todayDateKey()
+            val nextIds = dashboard.value.todayWorkouts.map { it.id }.toMutableList()
+            if (target) {
+                if (item.id !in nextIds) nextIds.add(item.id)
+            } else {
+                nextIds.removeAll { it == item.id }
+            }
+            repository.setDayPlan(todayKey, nextIds)
             _toastEvents.tryEmit(if (target) "Đã thêm vào Hôm nay" else "Đã bỏ khỏi Hôm nay")
         }
+    }
+
+    fun toggleWorkoutForDate(dateKey: String, item: WorkoutItem) {
+        viewModelScope.launch {
+            val todayKey = todayDateKey()
+            if (dateKey == todayKey) {
+                val target = !item.inTodayPlan
+                repository.setInTodayPlan(item.id, target)
+                val nextIds = dashboard.value.todayWorkouts.map { it.id }.toMutableList()
+                if (target) {
+                    if (item.id !in nextIds) nextIds.add(item.id)
+                } else {
+                    nextIds.removeAll { it == item.id }
+                }
+                repository.setDayPlan(todayKey, nextIds)
+            } else {
+                repository.toggleWorkoutInDayPlan(dateKey, item.id)
+            }
+        }
+    }
+
+    fun startWorkoutsForDate(dateKey: String) {
+        val current = dashboard.value
+        val plannedIds = current.dayPlans[dateKey].orEmpty()
+        val byId = current.allWorkouts.associateBy { it.id }
+        val workouts = plannedIds.mapNotNull { byId[it] }
+        if (workouts.isEmpty()) return
+        if (workouts.size == 1) {
+            startWorkoutPlan(workouts.first())
+            return
+        }
+        val settings = current.settings
+        val items = workouts.mapIndexed { idx, wk ->
+            val safeSets = wk.sets.coerceIn(1, 20)
+            val safeTotalReps = wk.totalReps.coerceIn(1, 2000)
+            val targets = distributeRepsPerSet(safeTotalReps, safeSets)
+            val setRestSec = wk.restSeconds.takeIf { it >= 5 } ?: settings.defaultRestSeconds
+            val workoutRestSec = settings.defaultBetweenWorkoutRestSeconds.coerceIn(10, 300)
+            SessionExercise(
+                id = "day_${dateKey}_${wk.id}_$idx",
+                title = wk.title,
+                category = wk.category,
+                sets = safeSets,
+                totalReps = safeTotalReps,
+                setTargets = targets,
+                completedSets = List(safeSets) { false },
+                workSeconds = wk.workSeconds.takeIf { it >= 10 } ?: settings.defaultWorkSeconds,
+                setRestSeconds = setRestSec,
+                betweenWorkoutRestSeconds = workoutRestSec,
+                imagePath = wk.imagePath
+            )
+        }
+        val parts = dateKey.split("-")
+        val label = if (dateKey == todayDateKey()) {
+            "Hôm nay"
+        } else if (parts.size == 3) {
+            "Lịch ${parts[2]}/${parts[1]}"
+        } else {
+            dateKey
+        }
+        beginSession(
+            title = label,
+            category = workouts.first().category,
+            caloriesEstimate = workouts.sumOf { it.calories },
+            exercises = items
+        )
     }
 
     fun createOrUpdateWorkout(
@@ -662,7 +739,8 @@ class FitnessViewModel(
     private fun buildDashboard(
         settings: AppSettings,
         workouts: List<WorkoutItem>,
-        logs: List<WorkoutLog>
+        logs: List<WorkoutLog>,
+        rawDayPlans: Map<String, List<Long>>
     ): DashboardState {
         val todayKey = todayDateKey()
         val minutesByDate = mutableMapOf<String, Int>()
@@ -685,10 +763,23 @@ class FitnessViewModel(
         val currentStreak = computeCurrentStreak(activeDates)
         val bestStreak = computeBestStreak(activeDates).coerceAtLeast(currentStreak)
 
+        val validWorkoutIds = workouts.map { it.id }.toSet()
+        val todayWorkouts = workouts.filter { it.inTodayPlan }
+        val normalizedDayPlans = rawDayPlans.mapValues { (_, ids) ->
+            ids.filter { it in validWorkoutIds }.distinct()
+        }.filterValues { it.isNotEmpty() }.toMutableMap()
+
+        val todayPlanIds = todayWorkouts.map { it.id }
+        if (todayPlanIds.isNotEmpty()) {
+            normalizedDayPlans[todayKey] = todayPlanIds
+        } else {
+            normalizedDayPlans.remove(todayKey)
+        }
+
         return DashboardState(
             settings = settings,
             allWorkouts = workouts,
-            todayWorkouts = workouts.filter { it.inTodayPlan },
+            todayWorkouts = todayWorkouts,
             privateWorkouts = workouts.filter { it.inPrivateLibrary },
             builtInWorkouts = workouts.filter { it.builtIn },
             logs = logs,
@@ -698,7 +789,8 @@ class FitnessViewModel(
             currentStreak = currentStreak,
             bestStreak = bestStreak,
             minutesByDate = minutesByDate,
-            logsByDate = logsByDate
+            logsByDate = logsByDate,
+            dayPlans = normalizedDayPlans
         )
     }
 

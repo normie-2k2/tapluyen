@@ -8,6 +8,8 @@ import com.example.reminder.WorkoutReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
 
 class UserSettingsStore(context: Context) {
     private val appContext = context.applicationContext
@@ -15,6 +17,9 @@ class UserSettingsStore(context: Context) {
 
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    private val _dayPlans = MutableStateFlow(readDayPlans())
+    val dayPlans: StateFlow<Map<String, List<Long>>> = _dayPlans.asStateFlow()
 
     fun setDarkTheme(isDark: Boolean) {
         prefs.edit().putBoolean(KEY_DARK_THEME, isDark).apply()
@@ -88,6 +93,68 @@ class UserSettingsStore(context: Context) {
         _settings.value = _settings.value.copy(customMuscleGroups = groups)
     }
 
+    fun setDayPlan(dateKey: String, workoutIds: List<Long>) {
+        val clean = workoutIds.distinct()
+        val updated = _dayPlans.value.toMutableMap()
+        if (clean.isEmpty()) {
+            updated.remove(dateKey)
+        } else {
+            updated[dateKey] = clean
+        }
+        saveDayPlans(updated)
+    }
+
+    fun toggleWorkoutInDayPlan(dateKey: String, workoutId: Long): Boolean {
+        val current = _dayPlans.value[dateKey].orEmpty()
+        val added = workoutId !in current
+        val next = if (added) current + workoutId else current.filterNot { it == workoutId }
+        setDayPlan(dateKey, next)
+        return added
+    }
+
+    fun removeWorkoutFromAllDayPlans(workoutId: Long) {
+        val updated = _dayPlans.value.mapValues { (_, ids) ->
+            ids.filterNot { it == workoutId }
+        }.filterValues { it.isNotEmpty() }
+        saveDayPlans(updated)
+    }
+
+    private fun saveDayPlans(plans: Map<String, List<Long>>) {
+        val root = JSONObject()
+        plans.forEach { (dateKey, ids) ->
+            val arr = JSONArray()
+            ids.forEach { arr.put(it) }
+            root.put(dateKey, arr)
+        }
+        prefs.edit().putString(KEY_DAY_PLANS, root.toString()).apply()
+        _dayPlans.value = plans
+    }
+
+    private fun readDayPlans(): Map<String, List<Long>> {
+        val raw = prefs.getString(KEY_DAY_PLANS, "").orEmpty()
+        if (raw.isBlank()) return emptyMap()
+        return try {
+            val root = JSONObject(raw)
+            val result = mutableMapOf<String, List<Long>>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val dateKey = keys.next()
+                val arr = root.optJSONArray(dateKey) ?: continue
+                val ids = mutableListOf<Long>()
+                for (i in 0 until arr.length()) {
+                    val id = arr.optLong(i, -1L)
+                    if (id > 0L) ids.add(id)
+                }
+                if (ids.isNotEmpty()) {
+                    result[dateKey] = ids.distinct()
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
     private fun readSettings(): AppSettings {
         val rawMuscles = prefs.getString(KEY_CUSTOM_MUSCLE_GROUPS, "").orEmpty()
         val parsedMuscles = rawMuscles.split("|")
@@ -117,5 +184,6 @@ class UserSettingsStore(context: Context) {
         private const val KEY_SOUND_ENABLED = "sound_enabled"
         private const val KEY_APK_URL = "apk_download_url"
         private const val KEY_CUSTOM_MUSCLE_GROUPS = "custom_muscle_groups"
+        private const val KEY_DAY_PLANS = "calendar_day_plans_json"
     }
 }

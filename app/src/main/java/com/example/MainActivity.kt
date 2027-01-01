@@ -294,7 +294,9 @@ private fun NhipTapRoot() {
 
                                         MainTab.PROGRESS -> ProgressScreen(
                                             dashboard = dashboard,
-                                            onDeleteLog = viewModel::deleteWorkoutLog
+                                            onDeleteLog = viewModel::deleteWorkoutLog,
+                                            onToggleWorkoutForDate = viewModel::toggleWorkoutForDate,
+                                            onStartDayWorkouts = viewModel::startWorkoutsForDate
                                         )
 
                                         MainTab.WORKOUTS -> WorkoutsScreen(
